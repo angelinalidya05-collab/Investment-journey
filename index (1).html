@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>Investment Journey</title>
+<meta name="claude:search" content="A playable investment simulation game for beginners. Pick a starting amount and a difficulty, then buy and sell fictional stocks, bonds, ETFs and savings over unlimited quarterly rounds while markets boom, crash and react to news. Shows live portfolio charts, explains what happened after every round, coaches your decisions and ends with a performance report. Like a stock market simulator or paper trading game.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a trading-desk workbook. Sticky status bar, a ledger strip of key figures,
+   then the market briefing, the instrument desk, charts and tables. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --surface-2:#F5F7F9; --line:#D7DEE5;
+  --fg:#15212C; --muted:#586979; --accent:#1F3A5F; --accent-fg:#FFFFFF; --accent-soft:#E3EAF3;
+  --gain:#157A4F; --loss:#BE3B2B; --warn:#8F6200;
+  --c-cash:#8794A0; --c-savings:#2A9D8F; --c-bonds:#3B73B9; --c-etf:#6C5CC6; --c-tech:#E07A2F;
+  --c-util:#7D8F2E; --c-reit:#C2508A; --c-gold:#C99A0E; --c-volt:#14A0C8;
+  --f-display:"Bricolage Grotesque","Inter",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E151C; --surface:#161F29; --surface-2:#1C2733; --line:#2A3846;
+  --fg:#E5ECF2; --muted:#95A5B5; --accent:#9BBDF2; --accent-fg:#0E151C; --accent-soft:#1E2E44;
+  --gain:#4CC38A; --loss:#F0786A; --warn:#E3B34A;
+  --c-cash:#8E9BA8; --c-savings:#3DB8A8; --c-bonds:#5E9BDB; --c-etf:#8F81E3; --c-tech:#F0924A;
+  --c-util:#A3B745; --c-reit:#E070A8; --c-gold:#E0B52E; --c-volt:#3CC0E6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E151C; --surface:#161F29; --surface-2:#1C2733; --line:#2A3846;
+  --fg:#E5ECF2; --muted:#95A5B5; --accent:#9BBDF2; --accent-fg:#0E151C; --accent-soft:#1E2E44;
+  --gain:#4CC38A; --loss:#F0786A; --warn:#E3B34A;
+  --c-cash:#8E9BA8; --c-savings:#3DB8A8; --c-bonds:#5E9BDB; --c-etf:#8F81E3; --c-tech:#F0924A;
+  --c-util:#A3B745; --c-reit:#E070A8; --c-gold:#E0B52E; --c-volt:#3CC0E6; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 48px;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.wrap{max-width:1180px;margin:0 auto;min-width:0}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.15}
+h1{font-size:clamp(30px,6vw,46px);letter-spacing:-.01em}
+h2{font-size:21px}
+h3{font-size:16px}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--f-mono);font-size:13px}
+.pos{color:var(--gain)} .neg{color:var(--loss)} .warnc{color:var(--warn)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* status bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);
+  border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0}
+.brand{font-family:var(--f-display);font-weight:700;font-size:19px;margin-right:auto}
+.bar .stat{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.bar .stat b{font-size:15px}
+.bar-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* controls */
+.btn{font:inherit;font-weight:600;font-size:14px;border-radius:6px;border:1px solid var(--line);
+  background:var(--surface);color:var(--fg);padding:8px 14px;cursor:pointer;min-height:38px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn.small{font-size:13px;padding:5px 10px;min-height:30px;font-weight:500}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);
+  border-radius:999px;padding:4px 11px;cursor:pointer}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+input[type=text]{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);
+  border-radius:6px;padding:8px 10px;min-height:38px;min-width:0;width:100%}
+input[type=text]:focus{border-color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;
+  border-radius:999px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap}
+
+/* surfaces */
+main{display:flex;flex-direction:column;gap:20px;padding-top:20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
+.panel>h2{margin-bottom:4px}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 14px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:8px;overflow:hidden}
+@media (min-width:700px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kpi{background:var(--surface);padding:12px 14px;min-width:0}
+.kpi .v{font-family:var(--f-display);font-weight:600;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.kpi .s{font-size:12px;color:var(--muted)}
+.notice{border:1px solid var(--line);background:var(--accent-soft);border-radius:8px;padding:12px 14px;font-size:14px}
+.notice.warn{border-color:var(--warn)}
+.scroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:600;white-space:nowrap}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.n,.tbl th.n{text-align:right;white-space:nowrap}
+.tbl tfoot td{font-weight:600;border-bottom:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;flex:none}
+.hr{height:1px;background:var(--line);border:0;margin:4px 0}
+
+/* market */
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0}
+.rates div{min-width:0}
+.rates b{display:block;font-size:18px;font-family:var(--f-display)}
+.news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.news li{border-top:1px solid var(--line);padding-top:10px}
+.news .src{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+
+/* trading desk */
+.assets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.asset{border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0;background:var(--surface)}
+.asset-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.asset-name{font-family:var(--f-display);font-weight:600;font-size:16px;display:flex;align-items:center;min-width:0}
+.tag{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.meter{display:inline-flex;gap:2px;vertical-align:middle}
+.meter i{width:7px;height:11px;border-radius:2px;background:var(--line);display:block}
+.meter i.on{background:var(--fg)}
+.spark{width:100%;height:30px;display:block}
+.spark polyline{fill:none;stroke:var(--fg);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.holdline{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px}
+.tradebox{display:flex;gap:6px;flex-wrap:wrap}
+.tradebox .amt{flex:1 1 110px;min-width:0}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);min-height:16px}
+.msg{font-size:13px;min-height:18px}
+.msg.bad{color:var(--loss)} .msg.ok{color:var(--gain)}
+details.learn{font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+details.learn summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details.learn dl{margin:8px 0 0;display:grid;gap:6px}
+details.learn dt{font-weight:600;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+details.learn dd{margin:0}
+
+/* setup */
+.hero{padding:34px 0 6px;display:flex;flex-direction:column;gap:12px;max-width:760px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.opt{font:inherit;text-align:left;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);
+  border-radius:8px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.opt b{font-family:var(--f-display);font-size:17px}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+
+/* coach */
+.coach{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.coach section{border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.coach section h3{margin-bottom:6px}
+.coach ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.verdict{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.event{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--surface-2)}
+
+/* charts */
+.legend{display:flex;flex-direction:column;gap:6px;font-size:14px;min-width:0;flex:1 1 180px}
+.legend div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.legend span:first-child{display:flex;align-items:center;min-width:0}
+.donutwrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+#perf svg{display:block;width:100%}
+.ax{fill:var(--muted);font:11px var(--f-body)}
+.gridl{stroke:var(--line);stroke-width:1}
+.ln-port{fill:none;stroke:var(--accent);stroke-width:2.5}
+.ar-port{fill:var(--accent);opacity:.1}
+.ln-bench{fill:none;stroke:var(--c-etf);stroke-width:1.75;stroke-dasharray:6 4}
+.ln-base{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4}
+.pt{fill:var(--surface);stroke:var(--accent);stroke-width:2}
+.pt-end{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.keyline{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.keyline i{display:inline-block;width:20px;height:0;border-top:2.5px solid var(--accent);vertical-align:middle;margin-right:6px}
+.keyline i.b{border-top:2px dashed var(--c-etf)}
+.keyline i.s{border-top:1px dotted var(--muted)}
+
+/* report */
+.bigscore{font-family:var(--f-display);font-size:40px;font-weight:700;line-height:1}
+textarea{font:13px/1.5 var(--f-mono);width:100%;min-height:200px;color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:10px}
+footer.fine{font-size:12px;color:var(--muted);padding-top:8px}
+.formula{font-family:var(--f-mono);font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+@media (max-width:700px){.bar{position:static}}
+@media (prefers-reduced-motion:no-preference){.btn,.chip,.opt{transition:border-color .12s,filter .12s}}
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+// ============================ ENGINE (pure, no DOM) ============================
+const cents = x => Math.round(x * 100) / 100;
+const num2 = x => Math.abs(x).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmt$ = x => (cents(x) < 0 ? '\u2212' : '') + '$' + num2(cents(x));
+const sgn$ = x => (cents(x) < 0 ? '\u2212' : '+') + '$' + num2(cents(x));
+const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const spct = (x, d = 1) => { const v = Number((x * 100).toFixed(d)); return (v < 0 ? '\u2212' : v > 0 ? '+' : '') + Math.abs(v).toFixed(d) + '%'; };
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+const stdev = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+
+const ASSETS = {
+  savings: {name: 'High-Yield Savings', tag: 'SAVE', kind: 'Savings account', risk: 1, vol: 0,
+    what: 'A savings account that pays interest. Your balance does not drop when markets fall.',
+    returns: 'Pays the savings rate shown in the market panel, anywhere from about 0.1% to 7% a year. The rate follows the central bank.',
+    risks: 'Almost no risk to your balance. Inflation can still shrink what the money buys, and the rate falls when interest rates are cut.',
+    good: 'Emergency money and short-term goals.', watch: 'Too much here means missing growth over the long run.'},
+  bonds: {name: 'Government Bond Fund', tag: 'GBF', kind: 'Bonds', risk: 2, vol: 6,
+    what: 'A fund that lends to the government and collects interest. Its price moves in the opposite direction to interest rates.',
+    returns: 'Interest of roughly one point above the policy rate each year, plus or minus price changes.',
+    risks: 'When interest rates rise, bond prices fall. A drop of 2% to 5% in one quarter is possible.',
+    good: 'Steadier income that can cushion falling stocks.', watch: 'Safer than stocks, not risk-free. Rising rates hurt.'},
+  etf: {name: 'Global Index ETF', tag: 'GIDX', kind: 'ETF', risk: 3, vol: 16,
+    what: 'An exchange-traded fund that holds hundreds of companies. One purchase gives you a small slice of the whole market.',
+    returns: 'Moves with the overall market. A typical quarter ranges from about \u221220% to +10%, with better odds over years than weeks.',
+    risks: 'Falls in bear markets and crashes. It spreads company risk, but not market risk.',
+    good: 'A core holding. Instant diversification at low cost.', watch: 'Owning many companies does not protect you from the whole market falling.'},
+  tech: {name: 'Lumen Technologies', tag: 'LUMN', kind: 'Single stock', risk: 4, vol: 28,
+    what: 'Shares in one technology company. Its profits, products and headlines drive the price.',
+    returns: 'Tends to rise about 1.4 times as much as the market in good times, and fall about as much in bad times.',
+    risks: 'Company-specific bad news can hit hard even when the market is fine.',
+    good: 'A modest satellite position next to broader holdings.', watch: 'Putting most of your money in one company is concentration risk.'},
+  util: {name: 'Meridian Utilities', tag: 'MRDN', kind: 'Single stock', risk: 3, vol: 13,
+    what: 'A steady power and water company that pays regular dividends.',
+    returns: 'Moves about half as much as the market. Dividends add to the return.',
+    risks: 'Falls when interest rates rise, because its dividends look less attractive next to bonds.',
+    good: 'A defensive holding when markets turn rough.', watch: 'Lags in strong bull markets.'},
+  reit: {name: 'Harbor Property Fund', tag: 'HRBR', kind: 'Real estate fund', risk: 3, vol: 18,
+    what: 'A fund that owns apartments, offices and warehouses and passes rent to investors.',
+    returns: 'Rental income of about 0.6% a quarter, plus price changes that follow the market and interest rates.',
+    risks: 'Property values drop when interest rates rise and in recessions.',
+    good: 'Diversification beyond stocks and bonds.', watch: 'Often falls together with stocks in a downturn.'},
+  gold: {name: 'Aurum Gold Trust', tag: 'AURM', kind: 'Commodity fund', risk: 3, vol: 17,
+    what: 'A fund backed by physical gold. It pays no interest or dividends.',
+    returns: 'Often rises when inflation jumps or investors are frightened, and can lag in booms.',
+    risks: 'No income, and the price can swing without a clear reason.',
+    good: 'A small hedge for inflation and crises.', watch: 'Gold does not reliably rise when stocks fall.'},
+  volt: {name: 'Voltaic Labs', tag: 'VLTC', kind: 'Speculative stock', risk: 5, vol: 55,
+    what: 'A young battery company. It can multiply in value or lose most of it.',
+    returns: 'Moves about twice as much as the market, with company-specific jumps of 30% to 40% in one quarter.',
+    risks: 'You could lose a large share of the money quickly.',
+    good: 'A very small, speculative slice of a larger portfolio.', watch: 'Only use money you can afford to see fall by half.'}
+};
+const ORDER = ['savings', 'bonds', 'etf', 'tech', 'util', 'reit', 'gold', 'volt'];
+
+const LEVELS = {
+  beginner: {label: 'Beginner', noise: .7, reliability: .88, eventP: .15, fee: 0, expenseP: 0, crashScale: .6, hints: true, mixed: false,
+    assets: ['savings', 'bonds', 'etf', 'tech'], confidence: 'High confidence',
+    blurb: 'Four simple investments, gentle swings, and plain-language hints about what the news may mean.'},
+  intermediate: {label: 'Intermediate', noise: 1, reliability: .72, eventP: .3, fee: 0, expenseP: 0, crashScale: 1, hints: false, mixed: true,
+    assets: ['savings', 'bonds', 'etf', 'tech', 'util', 'reit', 'gold'], confidence: 'Moderate confidence',
+    blurb: 'Seven investments, inflation and rate shocks, and news that sometimes points the wrong way.'},
+  advanced: {label: 'Advanced', noise: 1.35, reliability: .55, eventP: .45, fee: .005, expenseP: .22, crashScale: 1.2, hints: false, mixed: true,
+    assets: ['savings', 'bonds', 'etf', 'tech', 'util', 'reit', 'gold', 'volt'], confidence: 'Low confidence',
+    blurb: 'Eight investments, wild swings, a 0.5% fee on every trade, and surprise bills you must pay in cash.'}
+};
+const LEVEL_IDX = {beginner: 0, intermediate: 1, advanced: 2};
+
+const REGIMES = {
+  bull: {name: 'Bull market', tone: 'pos', mean: .055, sd: .03, dr: .25, infl: .008, safe: -.005,
+    blurb: 'Optimism is high and stock prices have been rising. Investors are eager to buy.',
+    hint: 'Rising markets usually lift stocks and ETFs the most. Remember that prices can also turn without warning.',
+    lesson: 'Good times tempt people to chase returns. Risk does not disappear in a bull market, it just goes quiet.'},
+  growth: {name: 'Economic growth', tone: 'pos', mean: .035, sd: .028, dr: .25, infl: .009, safe: 0,
+    blurb: 'The economy is expanding and companies are earning more. Interest rates are drifting up.',
+    hint: 'Growth tends to help company profits, so stocks often do well. Rising rates are mild bad news for bonds.',
+    lesson: 'Growth helps stocks, but it often comes with rising rates, which can weigh on bonds and property.'},
+  bear: {name: 'Bear market', tone: 'neg', mean: -.06, sd: .04, dr: -.25, infl: .006, safe: .01,
+    blurb: 'Prices have been falling and confidence is weak. Investors are selling.',
+    hint: 'Falling markets usually hurt stocks the most. Savings and bonds tend to hold up better.',
+    lesson: 'Bear markets are normal and they end. Selling after a fall locks in the loss, and the rebound often arrives before the news improves.'},
+  sideways: {name: 'Choppy sideways market', tone: 'neu', mean: .005, sd: .04, dr: 0, infl: .008, safe: 0,
+    blurb: 'Prices are bouncing up and down without a clear direction.',
+    hint: 'Expect small net gains or losses. Steady income from interest and dividends matters more than usual.',
+    lesson: 'In flat markets, income (interest, dividends, rent) does most of the work. Patience is part of the strategy.'},
+  inflation: {name: 'Inflation surge', tone: 'neg', mean: -.01, sd: .035, dr: .5, infl: .02, safe: .02,
+    blurb: 'Prices across the economy are rising quickly and the central bank is under pressure to react.',
+    hint: 'Inflation eats away at cash. Real assets such as gold and property sometimes hold value better.',
+    lesson: 'Cash loses buying power when prices rise. Real assets and stocks have historically coped better, but not every time.'},
+  hike: {name: 'Interest rate hikes', tone: 'neg', mean: -.02, sd: .03, dr: .75, infl: .01, safe: .005,
+    blurb: 'The central bank is raising interest rates to cool the economy.',
+    hint: 'Higher rates push bond prices down but raise what savings accounts pay.',
+    lesson: 'Rising rates push bond prices down. Bond funds carry interest rate risk, even though the issuer is safe.'},
+  cut: {name: 'Interest rate cuts', tone: 'pos', mean: .04, sd: .028, dr: -.5, infl: .006, safe: 0,
+    blurb: 'The central bank is lowering interest rates to support the economy.',
+    hint: 'Lower rates lift bond prices and often help stocks, but savings accounts pay less.',
+    lesson: 'Falling rates lift bond prices and tend to help stocks and property, while savings pay less.'},
+  crash: {name: 'Market crash', tone: 'neg', mean: -.17, sd: .05, dr: -.75, infl: .003, safe: .05,
+    blurb: 'A sudden, sharp sell-off is under way. Fear is spreading fast.',
+    hint: 'Crashes hit stocks hard and fast. Government bonds and savings are the usual safe spots.',
+    lesson: 'Crashes arrive suddenly. Diversification and cash reserves soften them, and being forced to sell is what does the real damage.'},
+  recovery: {name: 'Recovery rally', tone: 'pos', mean: .085, sd: .04, dr: 0, infl: .007, safe: -.01,
+    blurb: 'After a rough patch, prices are bouncing back quickly.',
+    hint: 'Rebounds can be fast and strong, often while the news still sounds bad.',
+    lesson: 'Rebounds are fast and tend to start while the news is still bad. Investors who sold at the bottom miss them.'},
+  recession: {name: 'Recession', tone: 'neg', mean: -.04, sd: .035, dr: -.5, infl: .004, safe: .02,
+    blurb: 'The economy is shrinking, companies are cutting costs, and unemployment is rising.',
+    hint: 'Company profits shrink. Defensive holdings and bonds usually fall less than growth stocks.',
+    lesson: 'Recessions squeeze company profits. Defensive holdings and bonds usually fall less than growth stocks.'}
+};
+const REGIME_KEYS = Object.keys(REGIMES);
+const REGIMES_BY_LEVEL = {
+  beginner: ['bull', 'growth', 'bear', 'sideways', 'cut', 'hike', 'crash', 'recovery'],
+  intermediate: REGIME_KEYS, advanced: REGIME_KEYS
+};
+
+const NEWS = {
+  bull: ['Stock indexes climb to fresh highs as investors pile in', 'Strong hiring and rising pay lift consumer confidence', 'Company profits beat forecasts for a third straight quarter', 'Analysts raise year-end targets as optimism spreads'],
+  growth: ['Economy expands faster than expected, factories report full order books', 'Retail sales rise as households spend more', 'Business investment picks up as the central bank signals gradual rate rises', 'Construction and housing activity strengthen'],
+  bear: ['Stocks slide for weeks as profit warnings multiply', 'Investors turn cautious and move into safer assets', 'Layoff announcements spread across several industries', 'Analysts cut earnings forecasts and warn of weaker months ahead'],
+  sideways: ['Markets drift in a narrow range while investors wait for clarity', 'Mixed earnings leave major indexes nearly unchanged', 'Traders split between hopes of growth and fears of a slowdown', 'Trading volumes shrink as investors sit on the sidelines'],
+  inflation: ['Food and energy prices jump again, inflation stays above target', 'Workers demand bigger raises as living costs climb', 'Central bank officials say they are ready to act on rising prices', 'Commodity prices surge as supply stays tight'],
+  hike: ['Central bank raises interest rates and hints at more to come', 'Mortgage and loan rates move higher', 'Bond prices fall as yields rise', 'Banks lift deposit rates for savers'],
+  cut: ['Central bank cuts rates to support the economy', 'Borrowing costs fall, boosting home and business loans', 'Bond prices rise as yields drop', 'Investors welcome cheaper money, while savings rates slip'],
+  crash: ['Sudden sell-off wipes out months of gains in a matter of days', 'Panic selling spreads as indexes plunge', 'Trading briefly halted after steep morning losses', 'Investors rush into government bonds and cash'],
+  recovery: ['Stocks rebound sharply from recent lows', 'Bargain hunters return as fears ease', 'Economic data steadies and calms investors', 'Rally broadens as more sectors recover'],
+  recession: ['Economy shrinks for a second quarter as unemployment rises', 'Companies cut spending and delay hiring', 'Central bank lowers rates to cushion the slowdown', 'Consumers hold back on big purchases']
+};
+const SOURCES = ['Daily Ledger', 'Market Wire', 'Financial Dispatch', 'The Exchange Post'];
+
+const EVENTS = [
+  {id: 'tech_up', kind: 'pos', min: 'beginner', title: 'Lumen unveils a breakthrough chip', effects: {tech: .14, etf: .01},
+    text: 'Lumen Technologies announced a product far ahead of rivals.', rumor: 'Industry blogs buzz about a big product reveal at a major technology company.',
+    lesson: 'One company\u2019s good news can move its stock far more than the market. That cuts both ways, which is why a single stock is a concentrated bet.'},
+  {id: 'tech_down', kind: 'neg', min: 'beginner', title: 'Lumen faces an accounting probe', effects: {tech: -.22, etf: -.01},
+    text: 'Regulators opened an investigation into how Lumen reports its profits.', rumor: 'Analysts quietly question how a large technology company reports its profits.',
+    lesson: 'Company-specific bad news can hit a stock even when the market is calm. Owning many companies protects you from this, owning one does not.'},
+  {id: 'trade_deal', kind: 'pos', min: 'beginner', title: 'Surprise trade agreement', effects: {etf: .02, tech: .03, reit: .015, util: .01, volt: .04},
+    text: 'Two large economies unexpectedly signed a trade deal, lifting company outlooks.', rumor: 'Officials from two large economies are reportedly meeting behind closed doors.',
+    lesson: 'Unexpected good news can lift most assets at once. Nobody can schedule it, so it is a reason to stay invested.'},
+  {id: 'supply', kind: 'neg', min: 'beginner', title: 'Supply chain disruption', effects: {etf: -.025, tech: -.04, gold: .02, volt: -.06, reit: -.01},
+    text: 'A major shipping route closed, delaying goods and squeezing company margins.', rumor: 'Shipping delays are building at several major ports.',
+    lesson: 'Shocks to the real economy hit company profits first. Assets that react differently, such as gold, can cushion the blow.'},
+  {id: 'rate_shock', kind: 'neg', min: 'intermediate', title: 'Central bank surprises with a hawkish speech', effects: {bonds: -.02, reit: -.03, util: -.025, etf: -.015, tech: -.03, volt: -.05},
+    text: 'The central bank said rates may rise faster than expected.', rumor: 'Investors are on edge ahead of a central bank speech.',
+    lesson: 'Surprises in interest rate expectations move bonds, property and utilities at the same time. Diversifying across asset types does not remove this risk.'},
+  {id: 'energy', kind: 'pos', min: 'intermediate', title: 'Energy demand surges', effects: {util: .05, etf: .01},
+    text: 'A cold season and strong industry demand boosted power company earnings.', rumor: 'Power companies report unusually high usage.',
+    lesson: 'Defensive holdings can still profit from the right news, but do not count on it.'},
+  {id: 'bank_scare', kind: 'neg', min: 'intermediate', title: 'Banking scare rattles investors', effects: {etf: -.03, reit: -.03, gold: .04, bonds: .01, tech: -.03, volt: -.07},
+    text: 'A mid-sized bank nearly failed, and investors ran for safety.', rumor: 'Whispers about trouble at a regional bank are spreading.',
+    lesson: 'In scares, investors flee to gold and government bonds. A small slice of such assets can soften a shock.'},
+  {id: 'gold_up', kind: 'pos', min: 'intermediate', title: 'Central banks buy gold', effects: {gold: .06},
+    text: 'Several central banks announced large gold purchases.', rumor: 'Traders hear that big institutions are quietly buying gold.',
+    lesson: 'Individual assets can jump on news that has little to do with the wider market.'},
+  {id: 'property_up', kind: 'pos', min: 'intermediate', title: 'Property boom in major cities', effects: {reit: .05},
+    text: 'Rents jumped and vacancies fell across major cities.', rumor: 'Landlords report fewer empty apartments than usual.',
+    lesson: 'Property funds earn rent, but their price also reacts to rates and local demand.'},
+  {id: 'volt_up', kind: 'pos', min: 'advanced', title: 'Voltaic wins a huge contract', effects: {volt: .35},
+    text: 'Voltaic Labs landed a major supply contract with a car maker.', rumor: 'Rumors say Voltaic Labs is close to a large deal.',
+    lesson: 'Speculative stocks can pay off massively, yet the same swings can go the other way. Size such positions so a loss will not hurt.'},
+  {id: 'volt_down', kind: 'neg', min: 'advanced', title: 'Voltaic recalls its batteries', effects: {volt: -.40},
+    text: 'Voltaic Labs recalled its main product after safety problems.', rumor: 'Customer complaints about a young battery company are piling up online.',
+    lesson: 'A speculative stock can lose almost half its value on one headline. Position size is your main defense.'}
+];
+const EVENT_BY_ID = {}; EVENTS.forEach(e => EVENT_BY_ID[e.id] = e);
+
+const BILLS = ['Car repair', 'Urgent home repair', 'Laptop replacement', 'Unexpected dental bill'];
+
+const STRATS = {
+  beginner: {
+    conservative: {cash: .05, savings: .30, bonds: .40, etf: .20, tech: .05},
+    balanced: {cash: .05, savings: .10, bonds: .30, etf: .45, tech: .10},
+    growth: {cash: .03, savings: .05, bonds: .10, etf: .62, tech: .20}},
+  intermediate: {
+    conservative: {cash: .05, savings: .25, bonds: .30, etf: .15, tech: .03, util: .10, reit: .04, gold: .08},
+    balanced: {cash: .03, savings: .08, bonds: .22, etf: .35, tech: .10, util: .08, reit: .07, gold: .07},
+    growth: {cash: .02, savings: .03, bonds: .08, etf: .42, tech: .20, util: .05, reit: .10, gold: .10}},
+  advanced: {
+    conservative: {cash: .05, savings: .25, bonds: .30, etf: .15, tech: .03, util: .10, reit: .04, gold: .08, volt: 0},
+    balanced: {cash: .03, savings: .08, bonds: .22, etf: .33, tech: .10, util: .08, reit: .07, gold: .07, volt: .02},
+    growth: {cash: .02, savings: .03, bonds: .08, etf: .37, tech: .20, util: .05, reit: .10, gold: .10, volt: .05}}
+};
+const STRAT_INFO = {
+  conservative: 'Conservative: protect what you have. Mostly savings and bonds, with a small share in stocks.',
+  balanced: 'Balanced: a mix of growth and safety. Roughly half in stocks and funds, the rest in bonds and savings.',
+  growth: 'Growth: aim for higher returns and accept bigger swings. Mostly stocks and funds.'
+};
+
+// ---- random numbers (seeded so a game is reproducible) ----
+function rng(S) {
+  return function () {
+    S.rng = (S.rng + 0x6D2B79F5) | 0;
+    let t = Math.imul(S.rng ^ (S.rng >>> 15), 1 | S.rng);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function randn(r) { const u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function pick(arr, r) { return arr[Math.floor(r() * arr.length)]; }
+function pickWeighted(map, r) {
+  const keys = Object.keys(map); const tot = keys.reduce((a, k) => a + map[k], 0); let x = r() * tot;
+  for (const k of keys) { x -= map[k]; if (x <= 0) return k; }
+  return keys[keys.length - 1];
+}
+
+// ---- portfolio helpers ----
+const assetIds = S => LEVELS[S.level].assets;
+const holdVal = (S, id) => S.holdings[id].units * S.prices[id];
+const investedValue = S => assetIds(S).reduce((a, i) => a + holdVal(S, i), 0);
+const totalValue = S => cents(S.cash + investedValue(S));
+const profitLoss = S => cents(totalValue(S) + S.expensesPaid - S.startCapital);
+const roundLabel = n => 'Year ' + Math.ceil(n / 4) + ' \u00B7 Q' + (((n - 1) % 4) + 1);
+
+function newGame(level, capital, seed) {
+  const S = {v: 1, level, startCapital: cents(capital), cash: cents(capital), round: 1, phase: 'decide',
+    holdings: {}, prices: {}, priceHist: {}, policy: 3.0, cpi: 100, inflAnn: 3.2,
+    valueHist: [cents(capital)], benchHist: [cents(capital)], cpiHist: [100],
+    log: [], trades: [], decisions: [], feesPaid: 0, expensesPaid: 0, forcedSales: 0,
+    lastReturns: null, lastActual: null, lessons: {}, panic: 0, chase: 0, missedOutlook: 0,
+    rng: (seed >>> 0) || 1, pending: null, result: null};
+  assetIds(S).forEach(id => { S.holdings[id] = {units: 0, basis: 0}; S.prices[id] = 100; S.priceHist[id] = [100]; });
+  prepareRound(S);
+  return S;
+}
+
+function nextRegime(prev, avail, r) {
+  const w = {};
+  avail.forEach(k => { w[k] = 1; });
+  if (w.crash) w.crash = .35;
+  const boost = (k, f) => { if (w[k] !== undefined) w[k] *= f; };
+  if (prev === 'crash') { boost('recovery', 6); boost('bear', 2); }
+  if (prev === 'bear') { boost('recovery', 2.5); boost('bear', 2); boost('crash', 1.5); }
+  if (prev === 'bull') { boost('bull', 2.5); boost('growth', 1.5); boost('crash', 1.4); boost('hike', 1.4); }
+  if (prev === 'growth') { boost('bull', 2); boost('growth', 1.8); boost('hike', 1.5); }
+  if (prev === 'recovery') { boost('growth', 2.5); boost('bull', 2.5); }
+  if (prev === 'inflation') { boost('hike', 3.5); boost('inflation', 1.5); }
+  if (prev === 'hike') { boost('bear', 1.8); boost('cut', 1.8); boost('recession', 1.8); }
+  if (prev === 'recession') { boost('cut', 3); boost('recovery', 2.5); }
+  if (prev === 'cut') { boost('bull', 2); boost('recovery', 1.5); boost('growth', 1.5); }
+  if (prev === 'sideways') { boost('sideways', 1.8); }
+  return pickWeighted(w, r);
+}
+
+function makeNews(S, shown, ev, rumor, r) {
+  const L = LEVELS[S.level]; const pool = NEWS[shown].slice(); const out = [];
+  for (let i = 0; i < 2; i++) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  if (L.mixed) {
+    const others = REGIMES_BY_LEVEL[S.level].filter(k => k !== shown);
+    out.push(pick(NEWS[pick(others, r)], r));
+  } else out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  if (rumor && ev) out.push(EVENT_BY_ID[ev].rumor);
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.map((t, i) => ({text: t, src: SOURCES[(i + Math.floor(r() * 4)) % SOURCES.length]}));
+}
+
+function prepareRound(S) {
+  const L = LEVELS[S.level], r = rng(S), avail = REGIMES_BY_LEVEL[S.level];
+  const shown = S.lastActual ? nextRegime(S.lastActual, avail, r) : pick(['growth', 'bull', 'sideways', 'cut'], r);
+  let actual = shown;
+  if (r() > L.reliability) {
+    const w = {}; avail.filter(k => k !== shown).forEach(k => { w[k] = k === 'crash' ? .4 : 1; });
+    actual = pickWeighted(w, r);
+  }
+  let event = null, rumor = false;
+  if (r() < L.eventP) {
+    const elig = EVENTS.filter(e => LEVEL_IDX[e.min] <= LEVEL_IDX[S.level]);
+    event = pick(elig, r).id; rumor = S.level !== 'beginner' && r() < .45;
+  }
+  let expense = null;
+  if (L.expenseP && S.round > 1 && r() < L.expenseP) {
+    const amt = cents(Math.min(S.startCapital * (.03 + r() * .05), totalValue(S) * .4));
+    if (amt >= 5) expense = {amount: amt, reason: pick(BILLS, r)};
+  }
+  S.pending = {shown, actual, event, rumor, expense, news: makeNews(S, shown, event, rumor, r)};
+  S.phase = 'decide'; S.result = null;
+}
+
+// ---- trading ----
+function buy(S, id, amount) {
+  const L = LEVELS[S.level]; amount = cents(amount);
+  if (S.phase !== 'decide') return {ok: false, error: 'Trading is closed until the next round starts.'};
+  if (!isFinite(amount) || amount <= 0) return {ok: false, error: 'Enter an amount greater than $0.'};
+  const fee = cents(amount * L.fee), cost = cents(amount + fee);
+  if (cost > S.cash + 1e-9) {
+    return {ok: false, error: fee > 0
+      ? 'You need ' + fmt$(cost) + ' (including a ' + fmt$(fee) + ' fee) but only have ' + fmt$(S.cash) + ' in cash.'
+      : 'You only have ' + fmt$(S.cash) + ' in cash. You cannot invest more than that.'};
+  }
+  const h = S.holdings[id];
+  h.units += amount / S.prices[id]; h.basis = cents(h.basis + amount);
+  S.cash = cents(S.cash - cost); S.feesPaid = cents(S.feesPaid + fee);
+  S.trades.push({round: S.round, id, side: 'buy', amount, fee});
+  return {ok: true, amount, fee, message: 'Bought ' + fmt$(amount) + ' of ' + ASSETS[id].name + (fee ? ' (fee ' + fmt$(fee) + ').' : '.')};
+}
+function applySell(S, id, gross, forced) {
+  const L = LEVELS[S.level], h = S.holdings[id], val = holdVal(S, id);
+  gross = cents(Math.min(gross, val));
+  if (gross <= 0) return 0;
+  if (gross >= val - 0.005) { h.units = 0; h.basis = 0; }
+  else { const f = gross / val; h.units *= (1 - f); h.basis = cents(h.basis * (1 - f)); }
+  const fee = cents(gross * L.fee);
+  S.cash = cents(S.cash + gross - fee); S.feesPaid = cents(S.feesPaid + fee);
+  S.trades.push({round: S.round, id, side: 'sell', amount: gross, fee, forced: !!forced});
+  return gross;
+}
+function sell(S, id, amount) {
+  amount = cents(amount);
+  if (S.phase !== 'decide') return {ok: false, error: 'Trading is closed until the next round starts.'};
+  if (!isFinite(amount) || amount <= 0) return {ok: false, error: 'Enter an amount greater than $0.'};
+  const val = cents(holdVal(S, id));
+  if (val <= 0) return {ok: false, error: 'You do not own any ' + ASSETS[id].name + ' to sell.'};
+  if (amount > val + 0.005) return {ok: false, error: 'You only hold ' + fmt$(val) + ' of ' + ASSETS[id].name + '. You cannot sell more than that.'};
+  const g = applySell(S, id, amount >= val - 0.005 ? holdVal(S, id) : amount, false);
+  const fee = cents(g * LEVELS[S.level].fee);
+  return {ok: true, amount: g, fee, message: 'Sold ' + fmt$(g) + ' of ' + ASSETS[id].name + (fee ? ' (fee ' + fmt$(fee) + ').' : '.')};
+}
+
+function planRebalance(S, key) {
+  const ids = assetIds(S), tgt = STRATS[S.level][key], fee = LEVELS[S.level].fee, total = totalValue(S);
+  const trades = []; let cash = S.cash;
+  ids.forEach(id => {
+    const v = holdVal(S, id), t = total * (tgt[id] || 0);
+    if (v > t + 0.5) { const a = cents(v - t); trades.push({id, side: 'sell', amount: a}); cash += a * (1 - fee); }
+  });
+  const wants = ids.map(id => ({id, want: Math.max(0, total * (tgt[id] || 0) - holdVal(S, id))})).filter(b => b.want > 0.5);
+  const avail = Math.max(0, cash - total * (tgt.cash || 0));
+  const need = wants.reduce((a, b) => a + b.want * (1 + fee), 0);
+  const scale = need > 0 ? Math.min(1, avail / need) : 0;
+  wants.forEach(b => { const a = Math.floor(b.want * scale * 100) / 100; if (a >= 0.5) trades.push({id: b.id, side: 'buy', amount: a}); });
+  const fees = cents(trades.reduce((a, t) => a + t.amount * fee, 0));
+  return {trades, fees};
+}
+function applyRebalance(S, plan) {
+  const done = [];
+  plan.trades.filter(t => t.side === 'sell').forEach(t => { const r = sell(S, t.id, Math.min(t.amount, cents(holdVal(S, t.id)))); if (r.ok) done.push(r.message); });
+  plan.trades.filter(t => t.side === 'buy').forEach(t => {
+    let a = t.amount, r = buy(S, t.id, a);
+    for (let k = 0; !r.ok && k < 5 && a > 0.02; k++) { a = cents(a - 0.01 * (k + 1)); r = buy(S, t.id, a); }
+    if (r.ok) done.push(r.message);
+  });
+  return done;
+}
+
+// ---- running a round ----
+function liquidate(S, needNet) {
+  const fee = LEVELS[S.level].fee, ids = assetIds(S); let rem = needNet, soldTotal = 0;
+  ['savings', 'bonds'].forEach(id => {
+    if (rem <= 0.004) return;
+    const g = Math.min(holdVal(S, id), rem / (1 - fee)); const s = applySell(S, id, g, true);
+    soldTotal += s; rem -= s * (1 - fee);
+  });
+  if (rem > 0.004) {
+    const others = ids.filter(i => i !== 'savings' && i !== 'bonds');
+    const tot = others.reduce((a, i) => a + holdVal(S, i), 0);
+    if (tot > 0) {
+      const g = Math.min(tot, rem / (1 - fee)), f = g / tot;
+      others.forEach(i => { const s = applySell(S, i, holdVal(S, i) * f, true); soldTotal += s; rem -= s * (1 - fee); });
+    }
+  }
+  return cents(soldTotal);
+}
+
+function reasonFor(id, R) {
+  const ev = R.event ? EVENT_BY_ID[R.event] : null, hit = ev && ev.effects[id] !== undefined; let s = '';
+  switch (id) {
+    case 'savings': s = 'Paid interest at about ' + R.savRate.toFixed(1) + '% a year.'; break;
+    case 'bonds': s = R.dr > 0 ? 'Rates rose ' + Math.abs(R.dr).toFixed(2) + ' points, which pushes bond prices down. Interest payments softened the blow.'
+      : R.dr < 0 ? 'Rates fell ' + Math.abs(R.dr).toFixed(2) + ' points, lifting bond prices on top of the interest income.' : 'Rates were unchanged, so you mostly earned interest.'; break;
+    case 'etf': s = 'Followed the overall market (' + spct(R.M) + ').'; break;
+    case 'tech': s = 'Tech stocks amplify market moves (about 1.4 times) and add company-specific swings.'; break;
+    case 'util': s = 'Defensive: moves about half as much as the market, but is hurt when rates rise.'; break;
+    case 'reit': s = 'Rent income plus market moves. Property funds dislike rising rates.'; break;
+    case 'gold': s = R.infl * 4 > .03 ? 'Inflation running high supported gold.' : 'Gold reacts to inflation and fear, not company profits.'; break;
+    case 'volt': s = 'Very high volatility: about twice the market plus big company-specific jumps.'; break;
+  }
+  if (hit) s += ' News: ' + ev.title + '.';
+  return s;
+}
+
+function runRound(S) {
+  const L = LEVELS[S.level], r = rng(S), ids = assetIds(S), P = S.pending, RG = REGIMES[P.actual];
+  const startVals = {}; ids.forEach(i => startVals[i] = holdVal(S, i));
+  const startCash = S.cash, startTotal = cents(startCash + ids.reduce((a, i) => a + startVals[i], 0));
+  const weights = {cash: startCash / startTotal}; ids.forEach(i => weights[i] = startVals[i] / startTotal);
+  let mu = RG.mean, sd = RG.sd;
+  if (P.actual === 'crash') { mu *= L.crashScale; sd *= L.crashScale; }
+  const M = mu + randn(r) * sd * L.noise;
+  const dr = Math.round((RG.dr * (S.level === 'beginner' ? .8 : 1) + randn(r) * .15) * 4) / 4;
+  const infl = Math.max(0, RG.infl + randn(r) * .003);
+  const dy = dr * .8, n = () => randn(r) * L.noise;
+  const savRate = Math.max(.1, S.policy - .5) / 100, bondY = (S.policy + 1) / 100;
+  const all = {
+    savings: savRate / 4,
+    bonds: bondY / 4 - 5 * dy / 100 + n() * .004,
+    etf: M + n() * .005,
+    tech: 1.4 * M + .002 + n() * .04,
+    util: .5 * M + .006 - 1.5 * dy / 100 + n() * .02,
+    reit: .8 * M + .006 - 2.5 * dy / 100 + n() * .025,
+    gold: -.15 * M + .9 * (infl - .008) + RG.safe + n() * .03,
+    volt: 2 * M + n() * .10
+  };
+  const ev = P.event ? EVENT_BY_ID[P.event] : null;
+  if (ev) Object.keys(ev.effects).forEach(k => { all[k] += ev.effects[k]; });
+  const rets = {}; ids.forEach(i => { rets[i] = Math.max(-.9, all[i]); });
+
+  // decisions made this round (before prices move)
+  const tradesNow = S.trades.filter(t => t.round === S.round && !t.forced);
+  const agg = {};
+  tradesNow.forEach(t => { const k = t.id + '|' + t.side; agg[k] = agg[k] || {kind: t.side, id: t.id, amt: 0}; agg[k].amt = cents(agg[k].amt + t.amount); });
+  const decisions = Object.values(agg).map(d => Object.assign(d, {round: S.round, out: cents(d.kind === 'buy' ? d.amt * rets[d.id] : -d.amt * rets[d.id])}));
+  const traded = new Set(tradesNow.map(t => t.id));
+  ids.forEach(i => { if (!traded.has(i) && startVals[i] >= .02 * startTotal) decisions.push({kind: 'hold', id: i, round: S.round, amt: cents(startVals[i]), out: cents(startVals[i] * rets[i])}); });
+
+  // behaviour flags
+  const panic = [], chase = [];
+  if (S.lastReturns) {
+    tradesNow.forEach(t => {
+      if (t.side === 'sell' && S.lastReturns[t.id] < -.05 && rets[t.id] > .03 && !panic.includes(t.id)) panic.push(t.id);
+      if (t.side === 'buy' && S.lastReturns[t.id] > .08 && rets[t.id] < -.03 && !chase.includes(t.id)) chase.push(t.id);
+    });
+  }
+  S.panic += panic.length; S.chase += chase.length;
+
+  // apply price moves
+  ids.forEach(i => { S.prices[i] = S.prices[i] * (1 + rets[i]); S.priceHist[i].push(S.prices[i]); });
+  const postVals = {}; ids.forEach(i => postVals[i] = holdVal(S, i));
+  const pnl = {}; ids.forEach(i => pnl[i] = cents(postVals[i] - startVals[i]));
+  const endPre = cents(S.cash + ids.reduce((a, i) => a + postVals[i], 0));
+  const rp = (endPre - startTotal) / startTotal;
+  const bench = S.benchHist[S.benchHist.length - 1] * (1 + rets.etf);
+  const policyBefore = S.policy;
+  S.policy = clamp(S.policy + dr, .25, 8); S.cpi *= (1 + infl); S.inflAnn = infl * 400;
+
+  // life expense (advanced)
+  let expense = null;
+  if (P.expense) {
+    const a = P.expense.amount; let forced = 0;
+    if (S.cash < a) forced = liquidate(S, a - S.cash);
+    const paid = cents(Math.min(a, S.cash));
+    S.cash = cents(S.cash - paid); S.expensesPaid = cents(S.expensesPaid + paid);
+    if (forced > 0) S.forcedSales++;
+    expense = {amount: a, paid, reason: P.expense.reason, forcedSold: forced};
+  }
+  const endTotal = totalValue(S);
+
+  const R = {round: S.round, shown: P.shown, actual: P.actual, missed: P.shown !== P.actual, M, dr, infl, savRate: savRate * 100,
+    policyBefore, policyAfter: S.policy, event: P.event, startTotal, startVals, endPre, endTotal, rp, bench: rets.etf, weights, rets, pnl,
+    expense, panic, chase, decisions, trades: tradesNow.length, fees: cents(tradesNow.reduce((a, t) => a + t.fee, 0))};
+  if (R.missed) S.missedOutlook++;
+  R.coach = coach(S, R);
+  Object.values(R.coach.lessons).forEach(t => { S.lessons[t] = (S.lessons[t] || 0) + 1; });
+  S.decisions.push(...decisions);
+  S.benchHist.push(cents(bench)); S.valueHist.push(endTotal); S.cpiHist.push(S.cpi);
+  S.log.push({round: S.round, actual: P.actual, shown: P.shown, event: P.event, rp, bench: rets.etf, endTotal, label: R.coach.label, tone: R.coach.tone,
+    held: R.coach.stats.held, effN: R.coach.stats.effN, maxW: R.coach.stats.maxW, maxId: R.coach.stats.maxId, vol: R.coach.stats.vol, cashW: weights.cash,
+    safeW: weights.cash + (weights.savings || 0), trades: tradesNow.length, endPre, startTotal});
+  S.lastReturns = rets; S.lastActual = P.actual;
+  S.result = R; S.phase = 'review';
+  return R;
+}
+function nextRound(S) { S.round++; prepareRound(S); }
+
+// ---- coaching ----
+function coach(S, R) {
+  const ids = assetIds(S), w = R.weights, rets = R.rets, nm = i => ASSETS[i].name;
+  const vol = ids.reduce((a, i) => a + w[i] * ASSETS[i].vol, 0);
+  const held = ids.filter(i => w[i] >= .02);
+  let maxId = ids[0]; ids.forEach(i => { if (w[i] > w[maxId]) maxId = i; });
+  const maxW = w[maxId];
+  const cos = ['tech', 'util', 'volt'].filter(i => ids.includes(i));
+  const topCo = cos.reduce((m, i) => w[i] > w[m] ? i : m, cos[0]); const coW = w[topCo];
+  const hhi = ids.reduce((a, i) => a + w[i] * w[i], 0) + w.cash * w.cash, effN = 1 / hhi;
+  const safeShare = w.cash + w.savings;
+  const volLabel = vol < 3 ? 'very low' : vol < 8 ? 'low' : vol < 16 ? 'moderate' : vol < 24 ? 'high' : 'very high';
+  const concentrated = coW > .35 || (['reit', 'gold'].includes(maxId) && maxW > .5);
+  const aggressive = vol > 24 || (w.volt || 0) > .2;
+  const tooFew = held.length <= 1 && w.cash < .98;
+  const bm = R.bench, rp = R.rp;
+  const gains = ids.reduce((a, i) => a + Math.max(0, R.pnl[i]), 0), losses = ids.reduce((a, i) => a + Math.min(0, R.pnl[i]), 0);
+  const spread = Math.abs(rp - bm);
+
+  // verdict
+  let label, tone, text;
+  if (concentrated || aggressive || tooFew) {
+    label = 'Risky'; tone = 'neg';
+    const why = tooFew ? 'All of your invested money sat in a single asset.' : concentrated ? pct(coW, 0) + ' of your money rode on one company or one narrow fund.' : 'Your mix leaned heavily on very volatile assets.';
+    text = rp > 0
+      ? why + ' This round happened to pay off (' + spct(rp) + '), but a good outcome does not make the decision a good one. You were paid for luck as much as for judgment.'
+      : why + ' The loss (' + spct(rp) + ') was larger than a spread-out portfolio would likely have produced. The setup, not just bad luck, made it hurt.';
+  } else if (safeShare > .7 && w.cash + w.savings + w.bonds > .8) {
+    label = 'Too cautious'; tone = 'warn';
+    text = rp >= bm
+      ? 'Playing defence suited this quarter (' + spct(rp) + ' versus ' + spct(bm) + ' for the index). Over years, though, keeping ' + pct(safeShare, 0) + ' in cash and savings risks falling behind inflation.'
+      : 'You gave up growth: the index returned ' + spct(bm) + ' while you made ' + spct(rp) + '. Safety has a price, and a long-term goal normally needs some growth assets.';
+  } else if (held.length >= 3 && vol <= 24 && w.cash <= .25) {
+    label = 'Well balanced'; tone = 'pos';
+    text = rp < 0
+      ? 'A loss does not mean the decision was wrong. A balanced mix will still have down quarters. You lost ' + spct(rp) + ' against ' + spct(bm) + ' for the index.'
+      : 'Sound structure. Do not mistake one good quarter (' + spct(rp) + ') for proof of skill. The structure is what you can repeat, the result is partly chance.';
+  } else {
+    label = 'Reasonable, but incomplete'; tone = 'neu';
+    text = 'Nothing alarming, but the mix has gaps: ' + (w.cash > .25 ? pct(w.cash, 0) + ' sat in idle cash. ' : '') + (held.length < 3 ? 'You held only ' + held.length + ' asset type' + (held.length === 1 ? '' : 's') + '. ' : '') + 'Aim for several holdings that behave differently from each other.';
+  }
+
+  // risks
+  const risks = [];
+  risks.push('Estimated risk level: ' + volLabel + '. In a rough quarter a mix like yours could fall around ' + Math.max(1, Math.round(vol)) + '%.');
+  if (coW > .2) risks.push(pct(coW, 0) + ' of your money was in ' + nm(topCo) + '. One company can fall sharply no matter what the market does.');
+  if ((w.volt || 0) > .1) risks.push('Voltaic Labs made up ' + pct(w.volt, 0) + ' of your portfolio. Speculative stocks can lose half their value on one headline.');
+  if (w.cash > .3) risks.push(pct(w.cash, 0) + ' was idle cash earning 0% while prices rose about ' + (R.infl * 400).toFixed(1) + '% a year. Cash is safe from crashes but not from inflation.');
+  if (w.bonds > .3 && R.dr > 0) risks.push('You held ' + pct(w.bonds, 0) + ' in bonds while interest rates rose. Bond prices fall when rates rise.');
+  if (R.fees > 0) risks.push('Trading fees cost you ' + fmt$(R.fees) + ' this round. Every trade needs to earn back the fee before it helps you.');
+  if (R.expense && R.expense.forcedSold > 0) risks.push('A ' + fmt$(R.expense.amount) + ' bill (' + R.expense.reason.toLowerCase() + ') exceeded your cash, so ' + fmt$(R.expense.forcedSold) + ' of investments were sold at whatever price the market gave you.');
+  else if (R.expense) risks.push('You had enough cash to cover the ' + fmt$(R.expense.amount) + ' bill (' + R.expense.reason.toLowerCase() + '). Keeping some cash or savings for surprises is part of risk management.');
+  if (risks.length < 2) risks.push('Your largest holding was ' + nm(maxId) + ' at ' + pct(maxW, 0) + ' of the portfolio.');
+
+  // better
+  const better = [];
+  const idxLine = rp >= bm
+    ? 'You beat the plain index ETF by ' + (spread * 100).toFixed(1) + ' points. Ask whether that came from skill or from taking more risk (see the risk level above).'
+    : 'A plain index ETF returned ' + spct(bm) + ' against your ' + spct(rp) + '. Your extra choices did not pay for themselves this time. Ask whether they were worth the added effort and risk.';
+  better.push(idxLine);
+  if (R.panic.length) better.push('You sold ' + R.panic.map(nm).join(' and ') + ' after a drop, and it then rose ' + R.panic.map(i => spct(rets[i])).join(' and ') + '. Selling after a fall locks in the loss. Decide from your plan, not from fear.');
+  if (R.chase.length) better.push('You bought ' + R.chase.map(nm).join(' and ') + ' after a strong rise, and it then fell ' + R.chase.map(i => spct(rets[i])).join(' and ') + '. Chasing last quarter\u2019s winners is a common trap.');
+  if (R.missed) better.push('The outlook said "' + REGIMES[R.shown].name + '" but conditions turned out to be "' + REGIMES[R.actual].name + '". Forecasts are often wrong, so do not stake everything on one.');
+  if (w.cash > .3 && rets.etf > .03) better.push('Idle cash missed the market rise. About ' + fmt$(R.startVals ? w.cash * R.startTotal * rets.etf : 0) + ' of potential gain on the index was left on the table (hindsight, not a promise).');
+  else if (concentrated && rp < 0) better.push('Splitting the same money across three or four different holdings would likely have cut the damage.');
+  else if (!R.panic.length && !R.chase.length && better.length < 3) better.push('Write down a target mix and rebalance when a holding drifts more than 5 to 10 points from it. The Strategy helper can do that in one click.');
+  const bestId = held.reduce((m, i) => rets[i] > rets[m] ? i : m, held[0] || ids[0]);
+  if (held.length && better.length < 4 && rets[bestId] - rp > .03) better.push('Hindsight check: ' + nm(bestId) + ' returned ' + spct(rets[bestId]) + '. The real question is whether you could have known that in advance.');
+
+  // diversification
+  let divers;
+  if (!held.length) divers = 'You held no investments, so there was nothing to diversify. Cash cannot lose to a crash, but it also cannot grow.';
+  else if (held.length === 1) divers = 'You held a single asset, so your result tracked ' + nm(held[0]) + ' exactly: ' + spct(rets[held[0]]) + '. Spreading money across different asset types is how investors avoid betting everything on one outcome.';
+  else {
+    const worst = held.reduce((m, i) => rets[i] < rets[m] ? i : m, held[0]);
+    divers = 'Your ' + held.length + ' holdings returned between ' + spct(rets[worst]) + ' (' + nm(worst) + ') and ' + spct(rets[bestId]) + ' (' + nm(bestId) + '). Together they produced ' + spct(rp) + '.';
+    if (gains > 0 && losses < 0) divers += ' Gains of ' + fmt$(gains) + ' on some holdings absorbed losses of ' + fmt$(-losses) + ' on others.';
+    if (worst === maxId && rets[worst] < 0) divers += ' Your biggest holding was also your worst performer, which is what concentration costs.';
+    else if (['bear', 'crash', 'recession'].includes(R.actual) && w.bonds >= .15 && rets.bonds > 0) divers += ' Bonds rose while stocks fell. That is the classic cushion.';
+    else if (['hike', 'inflation'].includes(R.actual) && w.bonds >= .15 && rets.bonds < 0 && rets.etf < 0) divers += ' Bonds and stocks fell together this time. Diversification lowers risk but never removes it.';
+  }
+
+  // lessons
+  const lessons = {regime: REGIMES[R.actual].lesson};
+  if (R.event) lessons.event = EVENT_BY_ID[R.event].lesson;
+  if (R.panic.length) lessons.panic = 'Panic selling after a drop often means missing the rebound. A written plan beats an emotional reaction.';
+  else if (concentrated) lessons.conc = 'Do not put more than a small share of your money into any one company. Funds spread that risk for you.';
+  else if (w.cash > .4) lessons.cash = 'Idle cash is safe from crashes but loses to inflation. Decide what role cash plays in your plan.';
+
+  return {label, tone, text, risks, better, divers, lessons, stats: {vol, volLabel, held: held.length, effN, maxW, maxId, coW, gains, losses}};
+}
+
+// ---- final report ----
+function maxDrawdown(vals) {
+  let peak = vals[0], dd = 0;
+  vals.forEach(v => { if (v > peak) peak = v; dd = Math.max(dd, (peak - v) / peak); });
+  return dd;
+}
+function buildReport(S) {
+  const total = totalValue(S), start = S.startCapital, pnl = profitLoss(S), ret = pnl / start, rounds = S.log.length;
+  const sorted = S.decisions.slice().sort((a, b) => b.out - a.out);
+  const best = sorted[0] || null, worst = sorted.length ? sorted[sorted.length - 1] : null;
+  const rets = S.log.map(l => l.rp), vol = stdev(rets) * 2;
+  const dd = maxDrawdown(S.valueHist);
+  const avg = k => mean(S.log.map(l => l[k]));
+  const riskyRounds = S.log.filter(l => l.label === 'Risky').length;
+  const balancedRounds = S.log.filter(l => l.label === 'Well balanced').length;
+  const idxVal = S.benchHist[S.benchHist.length - 1], idxRet = idxVal / start - 1;
+  const real = total / (S.cpi / 100), realRet = (real + S.expensesPaid / (S.cpi / 100)) / start - 1;
+  let score = 100;
+  if (rounds) {
+    score -= 28 * (riskyRounds / rounds);
+    score -= dd > .3 ? 18 : dd > .2 ? 10 : dd > .12 ? 4 : 0;
+    score -= avg('cashW') > .5 ? 12 : avg('cashW') > .35 ? 6 : 0;
+    score -= avg('held') < 2.5 ? 12 : avg('held') < 3.5 ? 5 : 0;
+    score -= avg('maxW') > .6 ? 8 : 0;
+    score -= Math.min(12, S.forcedSales * 6) + Math.min(10, S.panic * 5) + Math.min(6, S.chase * 3);
+    score -= S.feesPaid > start * .03 ? 8 : S.feesPaid > start * .015 ? 4 : 0;
+    score += Math.min(8, balancedRounds / rounds * 8);
+  } else score = 0;
+  score = Math.round(clamp(score, 0, 100));
+  const rating = !rounds ? 'Not enough data' : score >= 80 ? 'Strong' : score >= 62 ? 'Solid' : score >= 45 ? 'Needs work' : 'High risk';
+  const lessons = Object.entries(S.lessons).sort((a, b) => b[1] - a[1]).map(e => e[0]).slice(0, 4);
+  const extra = [];
+  if (rounds >= 2) extra.push(ret > idxRet ? 'You finished ahead of a simple buy-and-hold index strategy (' + spct(idxRet) + '). Check whether you took more risk to get there.' : 'A simple buy-and-hold index strategy (' + spct(idxRet) + ') beat your ' + spct(ret) + '. For many investors, simple and cheap wins.');
+  if (S.feesPaid > 0) extra.push('Fees cost you ' + fmt$(S.feesPaid) + ' in total. Costs are one of the few things in investing you fully control.');
+  if (S.missedOutlook) extra.push('Analyst outlooks were wrong in ' + S.missedOutlook + ' of ' + rounds + ' rounds. Plans that survive wrong forecasts are better than plans that need right ones.');
+  const topics = [];
+  if (avg('held') < 3.5 || avg('maxW') > .5) topics.push(['Diversification and asset allocation', 'How spreading money across assets that behave differently reduces the damage from any single failure.']);
+  if (S.panic || S.chase || dd > .2) topics.push(['Behavioural finance', 'Loss aversion, herd behaviour and recency bias, the habits that make investors sell low and buy high.']);
+  if (avg('cashW') > .35) topics.push(['Inflation and real returns', 'Why a return only counts after prices have been taken into account.']);
+  if (S.feesPaid > 0 || ret < idxRet) topics.push(['Index funds versus stock picking', 'The evidence on costs, and why most professionals struggle to beat a broad index over long periods.']);
+  topics.push(['Bonds and interest rate risk', 'Why bond prices move opposite to interest rates, and what duration means.']);
+  topics.push(['Compound growth and time horizon', 'How returns build on themselves and why the time you invest for decides how much risk makes sense.']);
+  topics.push(['Rebalancing', 'Bringing a portfolio back to its target mix to control risk.']);
+  topics.push(['Risk tolerance', 'How much of a fall you could sit through without selling, which is different from how much risk you would like to take.']);
+  return {total, start, pnl, ret, rounds, best, worst, vol, dd, avgHeld: avg('held'), avgEff: avg('effN'), avgMax: avg('maxW'), avgCash: avg('cashW'),
+    riskyRounds, balancedRounds, idxVal, idxRet, real, realRet, score, rating, lessons, extra, topics: topics.slice(0, 5), fees: S.feesPaid,
+    expenses: S.expensesPaid, forced: S.forcedSales, trades: S.trades.length, panic: S.panic, chase: S.chase};
+}
+function decisionText(d) {
+  const nm = ASSETS[d.id].name;
+  if (d.kind === 'buy') return 'Round ' + d.round + ': bought ' + fmt$(d.amt) + ' of ' + nm + ' and it ' + (d.out >= 0 ? 'gained ' + fmt$(d.out) : 'lost ' + fmt$(-d.out)) + ' that round.';
+  if (d.kind === 'sell') return 'Round ' + d.round + ': sold ' + fmt$(d.amt) + ' of ' + nm + (d.out >= 0 ? ', avoiding a ' + fmt$(d.out) + ' loss.' : ', and missed a ' + fmt$(-d.out) + ' gain.');
+  return 'Round ' + d.round + ': held ' + fmt$(d.amt) + ' in ' + nm + ' and it ' + (d.out >= 0 ? 'gained ' + fmt$(d.out) : 'lost ' + fmt$(-d.out)) + '.';
+}
+// ============================ END ENGINE ============================
+
+// ============================ UI ============================
+const SAVE_KEY = 'investment-journey-save-v1';
+let S = null;
+const ui = {screen: 'setup', setup: {level: 'beginner', preset: 1000, custom: '', error: ''}, drafts: {}, msgs: {}, open: {}, confirm: null, strat: 'balanced', plan: null, copied: ''};
+
+function loadSave() { try { const t = localStorage.getItem(SAVE_KEY); if (!t) return null; const s = JSON.parse(t); return s && s.v === 1 && s.holdings && LEVELS[s.level] ? s : null; } catch (e) { return null; } }
+function save() { try { if (S) localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+const $ = id => document.getElementById(id);
+const parseMoney = s => { const n = Number(String(s).replace(/[$,\s]/g, '')); return isFinite(n) && String(s).trim() !== '' ? n : NaN; };
+const cls = x => cents(x) > 0 ? 'pos' : cents(x) < 0 ? 'neg' : '';
+const dotc = id => '<span class="dot" style="background:var(--c-' + id + ')"></span>';
+const meter = n => '<span class="meter" role="img" aria-label="Risk ' + n + ' of 5">' + [1, 2, 3, 4, 5].map(i => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</span>';
+const riskWord = n => ['', 'Very low', 'Low', 'Medium', 'High', 'Very high'][n];
+const toneCls = t => t === 'pos' ? 'pos' : t === 'neg' ? 'neg' : t === 'warn' ? 'warnc' : '';
+
+function sparkSVG(id) {
+  const h = S.priceHist[id], lo = Math.min(...h), hi = Math.max(...h), sp = (hi - lo) || 1;
+  if (h.length < 2) return '<svg class="spark" viewBox="0 0 100 30" aria-hidden="true"><line x1="0" y1="15" x2="100" y2="15" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/></svg>';
+  const pts = h.map((v, i) => (i / (h.length - 1) * 100).toFixed(1) + ',' + (27 - (v - lo) / sp * 24).toFixed(1)).join(' ');
+  return '<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Price history"><polyline points="' + pts + '"/></svg>';
+}
+function infoBlock(id, open) {
+  const a = ASSETS[id];
+  return '<details class="learn" data-key="learn-' + id + '"' + (open ? ' open' : '') + '><summary>Learn about this investment</summary><dl>' +
+    '<div><dt>What it is</dt><dd>' + a.what + '</dd></div><div><dt>Potential returns</dt><dd>' + a.returns + '</dd></div>' +
+    '<div><dt>Risks</dt><dd>' + a.risks + '</dd></div><div><dt>Good for</dt><dd>' + a.good + '</dd></div><div><dt>Watch out</dt><dd>' + a.watch + '</dd></div></dl></details>';
+}
+
+// ---- setup screen ----
+function viewSetup() {
+  const st = ui.setup, sv = loadSave(), L = LEVELS[st.level];
+  const presets = [100, 500, 1000, 5000, 10000];
+  let h = '<div class="hero"><span class="label">A beginner\u2019s investing simulator</span><h1>Investment Journey</h1>' +
+    '<p style="font-size:18px">Learn, invest, and grow. Make decisions with virtual money, watch fictional markets react, and learn from what happens. Play as many rounds as you like.</p></div>';
+  h += '<main>';
+  h += '<div class="notice"><b>Fictional and educational.</b> All markets, companies, news and returns in this game are made up for practice. They do not predict real market performance, and nothing here is personal financial advice. Only virtual money is used.</div>';
+  if (sv) {
+    h += '<div class="panel row" style="justify-content:space-between"><div><h3>Saved game found</h3><p class="muted small">' + LEVELS[sv.level].label + ' \u00B7 Round ' + sv.round + ' \u00B7 Portfolio ' + fmt$(totalValue(sv)) + '</p></div>' +
+      '<div class="row"><button class="btn primary" data-act="resume">Continue saved game</button></div></div>';
+  }
+  h += '<div class="panel stack"><div><span class="label">Step 1</span><h2>Choose your starting capital</h2><p class="muted small">Pick an amount or type your own, from $50 to $1,000,000.</p></div>';
+  h += '<div class="row">' + presets.map(p => '<button class="chip" data-act="preset" data-v="' + p + '" aria-pressed="' + (!st.custom && st.preset === p) + '">' + fmt$(p).replace('.00', '') + '</button>').join('') + '</div>';
+  h += '<div class="row"><label for="custom-cap" class="small muted">Custom amount</label><div style="flex:0 1 220px"><input type="text" id="custom-cap" inputmode="decimal" autocomplete="off" placeholder="e.g. 2500" value="' + st.custom + '"></div></div>';
+  h += '<div class="msg bad" id="setup-err" role="status">' + st.error + '</div></div>';
+  h += '<div class="panel stack"><div><span class="label">Step 2</span><h2>Choose a difficulty</h2><p class="muted small">You can change this whenever you start a new game.</p></div><div class="opts">' +
+    Object.keys(LEVELS).map(k => '<button class="opt" data-act="level" data-v="' + k + '" aria-pressed="' + (st.level === k) + '"><b>' + LEVELS[k].label + '</b><span class="small muted">' + LEVELS[k].blurb + '</span></button>').join('') + '</div></div>';
+  h += '<div class="row"><button class="btn primary" data-act="start" style="font-size:16px;padding:12px 22px">Start the game</button></div>';
+  h += '<div class="panel"><h2>How to play</h2><ol class="steps" style="margin-top:10px">' +
+    '<li>Read the market briefing: the outlook, interest rates and news headlines for the quarter.</li>' +
+    '<li>Buy or sell any amount of each investment. Cash you keep earns nothing.</li>' +
+    '<li>Press <b>Run round</b>. The market moves, and your portfolio is recalculated.</li>' +
+    '<li>Read what happened and why, and what your coach would challenge about your choices.</li>' +
+    '<li>Keep going for as many rounds as you like. Each round is one quarter of a year.</li>' +
+    '<li>Press <b>Finish game</b> to get your full performance report.</li></ol>' +
+    '<p class="muted small" style="margin-top:10px">Outlooks are only forecasts. In every difficulty they can be wrong, and the harder levels get it wrong more often.</p></div>';
+  h += '<div class="panel stack"><div class="panel-head"><h2>Meet the instruments</h2><span class="muted small">Showing the ' + L.label + ' set</span></div><div class="assets">' +
+    '<div class="asset"><div class="asset-top"><div class="asset-name">' + dotc('cash') + 'Cash (uninvested)</div><span class="pill">Risk: None</span></div><p class="small">Money sitting in your account, not invested. It earns nothing, so rising prices slowly reduce what it can buy.</p></div>' +
+    L.assets.map(id => { const a = ASSETS[id]; return '<div class="asset"><div class="asset-top"><div class="asset-name">' + dotc(id) + a.name + '</div><span class="pill">' + riskWord(a.risk) + ' risk</span></div>' +
+      '<div class="small muted">' + a.kind + ' \u00B7 <span class="tag">' + a.tag + '</span></div>' + infoBlock(id, true) + '</div>'; }).join('') + '</div></div>';
+  h += '</main><footer class="fine">Fictional, educational simulation using virtual money. Simulated returns say nothing about real markets and are never guaranteed.</footer>';
+  return h;
+}
+
+// ---- game screen ----
+function barHTML() {
+  const total = totalValue(S), pnl = profitLoss(S), L = LEVELS[S.level];
+  const cta = S.phase === 'review'
+    ? '<button class="btn primary" data-act="next">Continue to round ' + (S.round + 1) + '</button>'
+    : '<button class="btn primary" data-act="run">Run round ' + S.round + '</button>';
+  return '<div class="bar"><div class="brand">Investment Journey</div>' +
+    '<div class="stat"><span class="label">Round ' + S.round + '</span><b>' + roundLabel(S.round) + '</b></div>' +
+    '<div class="stat"><span class="label">Portfolio</span><b>' + fmt$(total) + ' <span class="' + cls(pnl) + '">' + spct(pnl / S.startCapital) + '</span></b></div>' +
+    '<span class="pill">' + L.label + '</span><div class="bar-actions">' + cta +
+    '<button class="btn ghost" data-act="ask-finish">Finish game</button><button class="btn ghost" data-act="ask-new">New game</button></div></div>';
+}
+function kpisHTML() {
+  const total = totalValue(S), inv = cents(investedValue(S)), pnl = profitLoss(S), ret = pnl / S.startCapital;
+  const real = total / (S.cpi / 100), n = S.log.length;
+  const k = (l, v, s, c) => '<div class="kpi"><div class="label">' + l + '</div><div class="v ' + (c || '') + '">' + v + '</div><div class="s">' + (s || '&nbsp;') + '</div></div>';
+  return '<div class="kpis">' +
+    k('Current round', S.round, roundLabel(S.round)) +
+    k('Starting capital', fmt$(S.startCapital), 'Virtual money') +
+    k('Available cash', fmt$(S.cash), pct(S.cash / total, 1) + ' of portfolio') +
+    k('Invested value', fmt$(inv), pct(inv / total, 1) + ' of portfolio') +
+    k('Portfolio value', fmt$(total), 'Cash + investments') +
+    k('Profit / loss', sgn$(pnl), S.expensesPaid > 0 ? 'before ' + fmt$(S.expensesPaid) + ' of bills' : 'Value \u2212 starting capital', cls(pnl)) +
+    k('Return', spct(ret, 2), n >= 2 ? '\u2248 ' + spct(Math.pow(Math.max(.0001, 1 + ret), 4 / n) - 1) + ' a year' : 'Since the start', cls(pnl)) +
+    k('Inflation-adjusted', fmt$(real), 'Buying power in start-of-game dollars') + '</div>';
+}
+function confirmHTML() {
+  if (!ui.confirm) return '';
+  const fin = ui.confirm === 'finish';
+  return '<div class="notice warn row" role="alert" style="justify-content:space-between"><span>' + (fin ? 'End the game and see your final report?' : 'Start a new game? Your current game will be lost.') + '</span><span class="row">' +
+    '<button class="btn primary small" data-act="' + (fin ? 'finish' : 'newgame') + '">' + (fin ? 'Yes, finish' : 'Yes, new game') + '</button><button class="btn small" data-act="cancel-confirm">Keep playing</button></span></div>';
+}
+function marketHTML() {
+  const P = S.pending, R = REGIMES[P.shown], L = LEVELS[S.level];
+  let h = '<section class="panel" id="market"><div class="panel-head"><div><span class="label">Round ' + S.round + ' briefing \u00B7 ' + roundLabel(S.round) + '</span><h2>Market situation</h2></div>' +
+    '<span class="pill ' + toneCls(R.tone) + '">' + R.name + '</span></div>';
+  h += '<p>' + R.blurb + '</p>';
+  h += '<p class="small muted" style="margin-top:6px"><b>Analyst outlook, ' + L.confidence.toLowerCase() + '.</b> An outlook is a forecast, and forecasts can be wrong.</p>';
+  if (L.hints) h += '<p class="small" style="margin-top:8px"><b>What this may mean:</b> ' + R.hint + '</p>';
+  h += '<div class="rates"><div><span class="label">Central bank rate</span><b>' + S.policy.toFixed(2) + '%</b></div><div><span class="label">Savings rate</span><b>' + Math.max(.1, S.policy - .5).toFixed(2) + '%</b></div>' +
+    '<div><span class="label">Bond fund yield</span><b>' + (S.policy + 1).toFixed(2) + '%</b></div><div><span class="label">Inflation, annual</span><b>' + S.inflAnn.toFixed(1) + '%</b></div></div>';
+  h += '<h3 style="margin-bottom:8px">Headlines</h3><ul class="news">' + P.news.map(n => '<li><div class="src">' + n.src + '</div>' + n.text + '</li>').join('') + '</ul>';
+  if (P.expense) h += '<div class="notice warn" style="margin-top:14px"><b>Financial challenge:</b> a ' + P.expense.reason.toLowerCase() + ' of ' + fmt$(P.expense.amount) + ' is due at the end of this round. It is paid from cash. If you do not have enough cash, investments will be sold for you, savings first.</div>';
+  h += '<p class="small muted" style="margin-top:14px">All market data and news are fictional and for education. They do not predict real markets.</p></section>';
+  return h;
+}
+function assetCardHTML(id) {
+  const a = ASSETS[id], v = holdVal(S, id), total = totalValue(S), hold = S.holdings[id], fee = LEVELS[S.level].fee;
+  const last = S.lastReturns ? S.lastReturns[id] : null;
+  const first = S.round === 1 && S.level === 'beginner' && !S.trades.length;
+  const open = ui.open['learn-' + id] !== undefined ? ui.open['learn-' + id] : first;
+  const unreal = v - hold.basis;
+  const m = ui.msgs[id];
+  return '<div class="asset" data-asset="' + id + '"><div class="asset-top"><div style="min-width:0"><div class="asset-name">' + dotc(id) + a.name + '</div><div class="small muted">' + a.kind + ' \u00B7 <span class="tag">' + a.tag + '</span></div></div>' +
+    '<div class="small" style="text-align:right;white-space:nowrap">' + meter(a.risk) + '<br>' + riskWord(a.risk) + ' risk</div></div>' + sparkSVG(id) +
+    '<div class="holdline"><span>You hold <b>' + fmt$(v) + '</b> (' + pct(v / total, 1) + ')</span><span>Last round: ' + (last === null ? '<span class="muted">\u2013</span>' : '<b class="' + cls(last) + '">' + spct(last) + '</b>') + '</span></div>' +
+    (v > 0 ? '<div class="small muted">Cost ' + fmt$(hold.basis) + ' \u00B7 unrealized <span class="' + cls(unreal) + '">' + sgn$(unreal) + '</span></div>' : '') +
+    '<div class="tradebox"><div class="amt"><input type="text" id="amt-' + id + '" data-amt="' + id + '" inputmode="decimal" autocomplete="off" placeholder="Amount in $" aria-label="Amount in dollars for ' + a.name + '" value="' + (ui.drafts[id] || '') + '"></div>' +
+    '<button class="btn primary" data-act="buy" data-id="' + id + '">Buy</button><button class="btn" data-act="sell" data-id="' + id + '">Sell</button></div>' +
+    '<div class="quick"><button class="chip" data-act="chip" data-id="' + id + '" data-p="0.25">25% of cash</button><button class="chip" data-act="chip" data-id="' + id + '" data-p="0.5">50% of cash</button>' +
+    '<button class="chip" data-act="chip" data-id="' + id + '" data-p="1">All cash</button><button class="chip" data-act="sellall" data-id="' + id + '"' + (v <= 0 ? ' disabled' : '') + '>Sell all</button></div>' +
+    '<div class="hint" id="hint-' + id + '">' + (fee ? 'Trading fee ' + pct(fee, 1) + ' per buy or sell.' : '') + '</div>' +
+    '<div class="msg ' + (m ? m.t : '') + '" id="msg-' + id + '" role="status">' + (m ? m.s : '') + '</div>' + infoBlock(id, open) + '</div>';
+}
+function strategyHTML() {
+  const keys = ['conservative', 'balanced', 'growth'], tgt = STRATS[S.level][ui.strat], ids = assetIds(S);
+  let h = '<div class="panel stack" style="background:var(--surface-2)"><div><h3>Strategy helper</h3><p class="small muted">Switch your whole portfolio to a model mix in one step. You see the trades first and nothing happens until you confirm.</p></div>' +
+    '<div class="row">' + keys.map(k => '<button class="chip" data-act="strat" data-v="' + k + '" aria-pressed="' + (ui.strat === k) + '">' + k[0].toUpperCase() + k.slice(1) + '</button>').join('') + '</div>' +
+    '<p class="small">' + STRAT_INFO[ui.strat] + '</p>' +
+    '<div class="small muted">Target: ' + ['cash'].concat(ids).filter(i => tgt[i]).map(i => (i === 'cash' ? 'Cash' : ASSETS[i].name) + ' ' + pct(tgt[i], 0)).join(' \u00B7 ') + '</div>' +
+    '<div class="row"><button class="btn small" data-act="preview">Preview trades</button></div>';
+  if (ui.plan) {
+    h += ui.plan.trades.length
+      ? '<div class="scroll"><table class="tbl"><thead><tr><th>Action</th><th>Investment</th><th class="n">Amount</th></tr></thead><tbody>' +
+        ui.plan.trades.map(t => '<tr><td>' + (t.side === 'buy' ? 'Buy' : 'Sell') + '</td><td>' + ASSETS[t.id].name + '</td><td class="n">' + fmt$(t.amount) + '</td></tr>').join('') + '</tbody></table></div>' +
+        (ui.plan.fees > 0 ? '<p class="small muted">Estimated fees: ' + fmt$(ui.plan.fees) + '</p>' : '') +
+        '<div class="row"><button class="btn primary small" data-act="apply-plan">Apply these trades</button><button class="btn small" data-act="cancel-plan">Cancel</button></div>'
+      : '<p class="small">Your portfolio already matches this mix, or there is nothing to trade.</p>';
+  }
+  if (ui.stratMsg) h += '<div class="msg ok" role="status">' + ui.stratMsg + '</div>';
+  return h + '</div>';
+}
+function deskHTML() {
+  const ids = assetIds(S);
+  return '<section class="panel stack" id="desk"><div class="panel-head"><div><span class="label">Your decisions</span><h2>Trading desk</h2></div><span>Available cash <b>' + fmt$(S.cash) + '</b></span></div>' +
+    '<p class="small muted">Type any amount you like. Leave money in cash if you prefer, and spread it out to diversify. Nothing moves until you press <b>Run round ' + S.round + '</b>.</p>' +
+    strategyHTML() + '<div class="assets">' + ids.map(assetCardHTML).join('') + '</div>' +
+    '<div class="row" style="justify-content:space-between"><span class="small muted">Done trading? The market moves when you run the round.</span><button class="btn primary" data-act="run">Run round ' + S.round + '</button></div></section>';
+}
+
+function donutHTML() {
+  const total = totalValue(S), ids = assetIds(S);
+  const parts = [{id: 'cash', name: 'Cash', v: S.cash}].concat(ids.map(i => ({id: i, name: ASSETS[i].name, v: holdVal(S, i)})));
+  const R = 62, C = 2 * Math.PI * R; let off = 0, segs = '';
+  parts.filter(p => p.v > 0.004).forEach(p => {
+    const len = p.v / total * C;
+    segs += '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="var(--c-' + p.id + ')" stroke-width="24" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 80 80)"/>';
+    off += len;
+  });
+  return '<div class="donutwrap"><svg viewBox="0 0 160 160" width="170" height="170" role="img" aria-label="Allocation chart"><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="24"/>' + segs +
+    '<text x="80" y="76" text-anchor="middle" class="ax" style="font-size:11px">Total</text><text x="80" y="94" text-anchor="middle" style="font:600 14px var(--f-display);fill:var(--fg)">' + fmt$(total).replace(/\.\d\d$/, '') + '</text></svg>' +
+    '<div class="legend">' + parts.map(p => '<div><span>' + dotc(p.id) + p.name + '</span><span>' + pct(p.v / total, 1) + ' \u00B7 ' + fmt$(p.v) + '</span></div>').join('') + '</div></div>';
+}
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(Number(v.toFixed(6)));
+  return {ticks: t, step};
+}
+function perfSVG(w) {
+  const h = Math.round(clamp(w * .5, 220, 300)), m = {l: 58, r: 18, t: 14, b: 30};
+  const pts = S.valueHist, bn = S.benchHist, n = pts.length, all = pts.concat(bn, [S.startCapital]);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .15 || hi * .05; lo -= pad; hi += pad;
+  const nt = niceTicks(lo, hi, 4), d0 = nt.ticks[0], d1 = nt.ticks[nt.ticks.length - 1];
+  const iw = w - m.l - m.r, ih = h - m.t - m.b;
+  const X = i => n === 1 ? m.l + iw / 2 : m.l + i * iw / (n - 1), Y = v => m.t + ih * (1 - (v - d0) / (d1 - d0));
+  const tf = v => '$' + (nt.step >= 1 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2));
+  let s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Portfolio value by round">';
+  nt.ticks.forEach(v => { s += '<line class="gridl" x1="' + m.l + '" x2="' + (w - m.r) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="ax" x="' + (m.l - 8) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + tf(v) + '</text>'; });
+  const every = Math.ceil(n / 10);
+  for (let i = 0; i < n; i += every) s += '<text class="ax" x="' + X(i).toFixed(1) + '" y="' + (h - 9) + '" text-anchor="middle">' + i + '</text>';
+  s += '<text class="ax" x="' + (m.l - 8) + '" y="' + (h - 9) + '" text-anchor="end">Round</text>';
+  s += '<line class="ln-base" x1="' + m.l + '" x2="' + (w - m.r) + '" y1="' + Y(S.startCapital).toFixed(1) + '" y2="' + Y(S.startCapital).toFixed(1) + '"/>';
+  if (n > 1) {
+    s += '<polyline class="ln-bench" points="' + bn.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/>';
+    s += '<polygon class="ar-port" points="' + X(0).toFixed(1) + ',' + Y(d0).toFixed(1) + ' ' + pts.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + ' ' + X(n - 1).toFixed(1) + ',' + Y(d0).toFixed(1) + '"/>';
+    s += '<polyline class="ln-port" points="' + pts.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/>';
+    if (n <= 24) pts.forEach((v, i) => { if (i < n - 1) s += '<circle class="pt" cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="3.5"/>'; });
+  }
+  s += '<circle class="pt-end" cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(pts[n - 1]).toFixed(1) + '" r="5"/>';
+  s += '<line id="perf-cur" x1="0" x2="0" y1="' + m.t + '" y2="' + (h - m.b) + '" stroke="var(--muted)" stroke-width="1" style="display:none"/><rect id="perf-hit" x="' + m.l + '" y="' + m.t + '" width="' + iw + '" height="' + ih + '" fill="transparent"/></svg>';
+  return {svg: s, X, n, m, iw};
+}
+function chartsHTML() {
+  return '<section class="grid2" id="charts"><div class="panel"><div class="panel-head"><h2>Where your money is</h2></div><div id="donut">' + donutHTML() + '</div></div>' +
+    '<div class="panel"><div class="panel-head"><h2>Portfolio performance</h2><span class="small muted">Value after each round</span></div>' +
+    '<div class="keyline"><span><i></i>Your portfolio</span><span><i class="b"></i>Index ETF, buy and hold</span><span><i class="s"></i>Starting capital</span></div>' +
+    '<div id="perf"></div><div class="small muted" id="perf-read" aria-live="polite" style="min-height:20px"></div>' +
+    (S.log.length === 0 ? '<p class="small muted">Run your first round to start drawing your performance line.</p>' : '') + '</div></section>';
+}
+function drawPerf() {
+  const el = $('perf'); if (!el || !S) return;
+  const w = Math.max(280, Math.floor(el.clientWidth || 560)), r = perfSVG(w); el.innerHTML = r.svg;
+  const read = i => 'Round ' + i + ': your portfolio ' + fmt$(S.valueHist[i]) + ' \u00B7 index ETF ' + fmt$(S.benchHist[i]) + ' \u00B7 start ' + fmt$(S.startCapital);
+  const rd = $('perf-read'); if (rd) rd.textContent = read(r.n - 1);
+  const hit = $('perf-hit'), cur = $('perf-cur');
+  if (hit) hit.addEventListener('pointermove', ev => {
+    const box = el.querySelector('svg').getBoundingClientRect(), x = (ev.clientX - box.left) * (w / box.width);
+    let best = 0, bd = 1e9; for (let i = 0; i < r.n; i++) { const d = Math.abs(r.X(i) - x); if (d < bd) { bd = d; best = i; } }
+    cur.setAttribute('x1', r.X(best)); cur.setAttribute('x2', r.X(best)); cur.style.display = ''; if (rd) rd.textContent = read(best);
+  });
+  if (hit) hit.addEventListener('pointerleave', () => { cur.style.display = 'none'; if (rd) rd.textContent = read(r.n - 1); });
+}
+
+function holdingsHTML() {
+  const ids = assetIds(S), total = totalValue(S), last = S.lastReturns;
+  let rows = '<tr><td>' + dotc('cash') + 'Cash</td><td class="n">\u2013</td><td class="n">\u2013</td><td class="n">' + fmt$(S.cash) + '</td><td class="n">' + pct(S.cash / total, 1) + '</td><td class="n">\u2013</td><td class="n">\u2013</td><td class="n">\u2013</td></tr>';
+  ids.forEach(id => {
+    const v = holdVal(S, id), hd = S.holdings[id], u = v - hd.basis;
+    rows += '<tr><td>' + dotc(id) + ASSETS[id].name + '</td><td class="n">' + hd.units.toFixed(3) + '</td><td class="n">' + S.prices[id].toFixed(2) + '</td><td class="n">' + fmt$(v) + '</td><td class="n">' + pct(v / total, 1) + '</td>' +
+      '<td class="n">' + (v > 0 ? fmt$(hd.basis) : '\u2013') + '</td><td class="n ' + (v > 0 ? cls(u) : '') + '">' + (v > 0 ? sgn$(u) : '\u2013') + '</td><td class="n ' + (last ? cls(last[id]) : '') + '">' + (last ? spct(last[id]) : '\u2013') + '</td></tr>';
+  });
+  const inv = cents(investedValue(S)), pnl = profitLoss(S), ret = pnl / S.startCapital, n = S.log.length;
+  const f = (a, b) => '<div class="formula">' + a + '</div>' + (b ? '<div class="small muted" style="margin:2px 0 10px">' + b + '</div>' : '');
+  const real = total / (S.cpi / 100);
+  let math = f('Portfolio value = cash + \u03A3(units \u00D7 price) = ' + fmt$(S.cash) + ' + ' + fmt$(inv) + ' = ' + fmt$(total), 'Each investment is valued as the units you own times today\u2019s price.') +
+    f('Profit / loss = portfolio value' + (S.expensesPaid > 0 ? ' + bills paid' : '') + ' \u2212 starting capital = ' + fmt$(total) + (S.expensesPaid > 0 ? ' + ' + fmt$(S.expensesPaid) : '') + ' \u2212 ' + fmt$(S.startCapital) + ' = ' + sgn$(pnl), S.expensesPaid > 0 ? 'Bills are money you spent, not investment losses, so they are added back.' : 'Fees you paid (' + fmt$(S.feesPaid) + ') are already included in this result.') +
+    f('Return % = profit / loss \u00F7 starting capital = ' + sgn$(pnl) + ' \u00F7 ' + fmt$(S.startCapital) + ' = ' + spct(ret, 2)) +
+    f('Round return = (value at end \u2212 value at start) \u00F7 value at start', 'Calculated each round in the results panel, so you can see the effect of the market and not of your own trading.');
+  if (n >= 2) math += f('Annualized return \u2248 (1 + return)^(4 \u00F7 rounds) \u2212 1 = (1 + ' + ret.toFixed(4) + ')^(4 \u00F7 ' + n + ') \u2212 1 = ' + spct(Math.pow(Math.max(.0001, 1 + ret), 4 / n) - 1), 'A rough conversion to a yearly rate. With only a few rounds it can look dramatic, so treat it with caution.');
+  math += f('Inflation-adjusted value = portfolio value \u00F7 price index = ' + fmt$(total) + ' \u00F7 ' + (S.cpi / 100).toFixed(4) + ' = ' + fmt$(real), 'Shows what your money could buy compared with day one.');
+  return '<section class="panel stack"><div class="panel-head"><h2>Your portfolio</h2><span class="small muted">Values update after every trade</span></div><div class="scroll"><table class="tbl"><thead><tr><th>Asset</th><th class="n">Units</th><th class="n">Price</th><th class="n">Value</th><th class="n">Weight</th><th class="n">Cost</th><th class="n">Unrealized</th><th class="n">Last round</th></tr></thead><tbody>' + rows +
+    '</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="n">' + fmt$(total) + '</td><td class="n">100%</td><td></td><td></td><td></td></tr></tfoot></table></div>' +
+    '<details class="learn" data-key="math"' + (ui.open.math ? ' open' : '') + '><summary>Show the math</summary><div class="stack" style="margin-top:10px">' + math + '</div></details></section>';
+}
+function historyHTML() {
+  if (!S.log.length) return '';
+  const rows = S.log.slice().reverse().map(l => '<tr><td>' + l.round + '</td><td>' + REGIMES[l.actual].name + (l.event ? '<div class="small muted">' + EVENT_BY_ID[l.event].title + '</div>' : '') + '</td><td class="n ' + cls(l.rp) + '">' + spct(l.rp) + '</td><td class="n">' + spct(l.bench) + '</td><td class="n">' + fmt$(l.endTotal) + '</td><td class="' + toneCls(l.tone) + '">' + l.label + '</td></tr>').join('');
+  return '<section class="panel stack"><div class="panel-head"><h2>Round history</h2></div><div class="scroll"><table class="tbl"><thead><tr><th>Round</th><th>What the market did</th><th class="n">You</th><th class="n">Index ETF</th><th class="n">Value after</th><th>Coach verdict</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+}
+function resultHTML() {
+  const R = S.result, ev = R.event ? EVENT_BY_ID[R.event] : null, c = R.coach, ids = assetIds(S);
+  let h = '<section class="panel stack" id="results"><div class="panel-head"><div><span class="label">Round ' + R.round + ' results \u00B7 ' + roundLabel(R.round) + '</span><h2>What happened</h2></div>' +
+    '<span class="pill ' + toneCls(REGIMES[R.actual].tone) + '">' + REGIMES[R.actual].name + '</span></div>';
+  h += '<p style="font-size:17px"><b>Your portfolio ' + (R.rp >= 0 ? 'grew' : 'fell') + ' <span class="' + cls(R.rp) + '">' + spct(R.rp, 2) + '</span></b> (' + sgn$(R.endPre - R.startTotal) + '), from ' + fmt$(R.startTotal) + ' to ' + fmt$(R.endPre) + '. The index ETF returned <b class="' + cls(R.bench) + '">' + spct(R.bench, 2) + '</b>.</p>';
+  h += '<p>' + (R.missed ? '<b>The outlook missed.</b> Analysts expected "' + REGIMES[R.shown].name + '", but conditions turned out to be "' + REGIMES[R.actual].name + '". ' : 'Conditions matched the outlook: ' + REGIMES[R.actual].name + '. ') +
+    'Stocks overall moved ' + spct(R.M) + '. The central bank rate ' + (R.dr === 0 ? 'stayed at ' : (R.dr > 0 ? 'rose ' : 'fell ') + Math.abs(R.dr).toFixed(2) + ' points to ') + R.policyAfter.toFixed(2) + '%, and prices rose about ' + (R.infl * 400).toFixed(1) + '% on an annual basis.</p>';
+  if (ev) h += '<div class="event"><span class="pill ' + (ev.kind === 'pos' ? 'pos' : 'neg') + '">' + (ev.kind === 'pos' ? 'Unexpected good news' : 'Unexpected bad news') + '</span><p style="margin-top:6px"><b>' + ev.title + '.</b> ' + ev.text + '</p></div>';
+  if (R.expense) h += '<div class="event"><span class="pill warnc">Bill paid</span><p style="margin-top:6px"><b>' + R.expense.reason + ': ' + fmt$(R.expense.amount) + '.</b> ' + (R.expense.forcedSold > 0 ? 'You did not have enough cash, so ' + fmt$(R.expense.forcedSold) + ' of investments were sold to pay it.' : 'Paid from your cash.') + '</p></div>';
+  h += '<div class="scroll"><table class="tbl"><thead><tr><th>Investment</th><th class="n">Held at start</th><th class="n">Return</th><th>Calculation</th><th class="n">Change</th><th>Why</th></tr></thead><tbody>' +
+    ids.filter(i => R.startVals[i] > 0.004 || R.weights[i] > 0).map(i => '<tr><td>' + dotc(i) + ASSETS[i].name + '</td><td class="n">' + fmt$(R.startVals[i]) + '</td><td class="n ' + cls(R.rets[i]) + '">' + spct(R.rets[i], 2) + '</td><td class="mono" style="white-space:nowrap">' + fmt$(R.startVals[i]) + ' \u00D7 (1 ' + (R.rets[i] < 0 ? '\u2212' : '+') + ' ' + Math.abs(R.rets[i] * 100).toFixed(2) + '%) = ' + fmt$(R.startVals[i] + R.pnl[i]) + '</td><td class="n ' + cls(R.pnl[i]) + '">' + sgn$(R.pnl[i]) + '</td><td class="small" style="min-width:220px">' + reasonFor(i, R) + '</td></tr>').join('') +
+    '<tr><td>' + dotc('cash') + 'Cash</td><td class="n">' + fmt$(R.weights.cash * R.startTotal) + '</td><td class="n">0.00%</td><td class="mono">Cash earns nothing</td><td class="n">' + sgn$(0) + '</td><td class="small">Uninvested money does not grow, and inflation lowers what it can buy.</td></tr></tbody></table></div>';
+  h += '<div><span class="label">Your coach</span><div class="verdict" style="margin:4px 0 12px"><h2>Decision quality: <span class="' + toneCls(c.tone) + '">' + c.label + '</span></h2></div>';
+  h += '<div class="coach"><section><h3>Were your decisions reasonable?</h3><p>' + c.text + '</p></section>' +
+    '<section><h3>Risks you took</h3><ul>' + c.risks.map(x => '<li>' + x + '</li>').join('') + '</ul></section>' +
+    '<section><h3>What you could have done differently</h3><ul>' + c.better.map(x => '<li>' + x + '</li>').join('') + '</ul></section>' +
+    '<section><h3>How diversification affected you</h3><p>' + c.divers + '</p></section>' +
+    '<section><h3>Lessons from this round</h3><ul>' + Object.values(c.lessons).map(x => '<li>' + x + '</li>').join('') + '</ul></section></div></div>';
+  h += '<div class="row"><button class="btn primary" data-act="next">Continue to round ' + (S.round + 1) + '</button><span class="small muted">Your portfolio carries over. Nothing resets.</span></div></section>';
+  return h;
+}
+function viewGame() {
+  return barHTML() + '<main>' + kpisHTML() + confirmHTML() + (S.phase === 'review' ? resultHTML() : marketHTML() + deskHTML()) + chartsHTML() + holdingsHTML() + historyHTML() +
+    '</main><footer class="fine">Fictional, educational simulation with virtual money. Simulated returns are not predictions of real markets and are never guaranteed. Not personal financial advice.</footer>';
+}
+
+// ---- report screen ----
+function reportText(rep) {
+  const L = [];
+  L.push('Investment Journey: final report (' + LEVELS[S.level].label + ', ' + rep.rounds + ' rounds)');
+  L.push('Starting capital: ' + fmt$(rep.start) + ' | Ending value: ' + fmt$(rep.total));
+  L.push('Profit/loss: ' + sgn$(rep.pnl) + ' (' + spct(rep.ret, 2) + ') | Index ETF buy-and-hold: ' + spct(rep.idxRet, 2));
+  if (rep.best) { L.push('Best decision: ' + decisionText(rep.best)); L.push('Worst decision: ' + decisionText(rep.worst)); }
+  L.push('Risk management: ' + rep.rating + ' (' + rep.score + '/100)');
+  rep.lessons.forEach(x => L.push('- ' + x));
+  L.push('Fictional, educational simulation. Not financial advice.');
+  return L.join('\n');
+}
+function viewReport() {
+  const rep = buildReport(S), L = LEVELS[S.level], ids = assetIds(S), total = rep.total;
+  const stat = (l, v, s, c) => '<div class="kpi"><div class="label">' + l + '</div><div class="v ' + (c || '') + '">' + v + '</div><div class="s">' + (s || '&nbsp;') + '</div></div>';
+  let h = '<div class="bar"><div class="brand">Investment Journey</div><span class="pill">' + L.label + '</span><div class="bar-actions"><button class="btn primary" data-act="again">Play again</button></div></div><main>';
+  h += '<div><span class="label">Final performance report</span><h1 style="margin-top:6px">' + (rep.rounds ? (rep.pnl >= 0 ? 'You finished ' + spct(rep.ret, 1) + ' ahead.' : 'You finished ' + spct(rep.ret, 1) + ' behind.') : 'You ended without playing a round.') + '</h1></div>';
+  if (!rep.rounds) h += '<div class="notice">Play at least one round to get meaningful feedback. The figures below show your starting position.</div>';
+  h += '<div class="kpis">' + stat('Starting capital', fmt$(rep.start), 'Virtual money') + stat('Ending value', fmt$(rep.total), 'Cash + investments') +
+    stat('Total profit / loss', sgn$(rep.pnl), rep.expenses > 0 ? 'before ' + fmt$(rep.expenses) + ' of bills' : 'After all fees', cls(rep.pnl)) + stat('Overall return', spct(rep.ret, 2), rep.rounds + ' round' + (rep.rounds === 1 ? '' : 's') + ' played', cls(rep.pnl)) +
+    stat('Index ETF, buy and hold', spct(rep.idxRet, 2), 'Same starting money, no trades', cls(rep.idxRet)) + stat('Inflation-adjusted return', spct(rep.realRet, 2), 'After rising prices', cls(rep.realRet)) +
+    stat('Worst fall from a peak', pct(rep.dd, 1), 'Maximum drawdown') + stat('Trades made', rep.trades, 'Fees paid ' + fmt$(rep.fees)) + '</div>';
+  h += '<section class="panel"><div class="panel-head"><h2>Portfolio over time</h2></div><div class="keyline"><span><i></i>Your portfolio</span><span><i class="b"></i>Index ETF, buy and hold</span><span><i class="s"></i>Starting capital</span></div><div id="perf"></div><div class="small muted" id="perf-read" aria-live="polite" style="min-height:20px"></div></section>';
+  h += '<section class="grid2"><div class="panel stack"><h2>Best and worst decisions</h2>' + (rep.best
+    ? '<div><span class="label pos">Best</span><p>' + decisionText(rep.best) + '</p></div><div><span class="label neg">Worst</span><p>' + decisionText(rep.worst) + '</p></div><p class="small muted">Decisions are judged by what happened in the round after you made them. Outcomes mix skill and luck, so read them as examples, not verdicts.</p>'
+    : '<p class="muted">No rounds were completed.</p>') + '</div>' +
+    '<div class="panel stack"><h2>Portfolio diversification</h2>' + (rep.rounds
+      ? '<p>On average you held <b>' + rep.avgHeld.toFixed(1) + '</b> different investments, your largest holding was <b>' + pct(rep.avgMax, 0) + '</b> of the portfolio, and <b>' + pct(rep.avgCash, 0) + '</b> sat in idle cash. That is the equivalent of about <b>' + rep.avgEff.toFixed(1) + '</b> equal-sized positions.</p><div class="legend">' + [{id: 'cash', n: 'Cash', v: S.cash}].concat(ids.map(i => ({id: i, n: ASSETS[i].name, v: holdVal(S, i)}))).map(p => '<div><span>' + dotc(p.id) + p.n + '</span><span>' + pct(p.v / total, 1) + '</span></div>').join('') + '</div><p class="small muted">The list shows your allocation at the end of the game.</p>'
+      : '<p class="muted">No data yet.</p>') + '</div></section>';
+  h += '<section class="panel stack"><div class="panel-head"><h2>Risk management</h2></div><div class="row" style="gap:18px;align-items:flex-end"><div><div class="label">Rating</div><div class="bigscore">' + rep.rating + '</div></div><div><div class="label">Score</div><div class="bigscore">' + rep.score + '<span class="muted" style="font-size:18px">/100</span></div></div></div>' +
+    (rep.rounds ? '<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px"><li>' + rep.riskyRounds + ' of ' + rep.rounds + ' rounds were flagged <b>Risky</b>, and ' + rep.balancedRounds + ' were <b>Well balanced</b>.</li>' +
+      '<li>Your quarterly returns were ' + (rep.vol * 100 < 10 ? 'steady' : rep.vol * 100 < 22 ? 'moderately volatile' : 'very volatile') + ' (about ' + (rep.vol * 100).toFixed(1) + '% annualized). Your worst fall from a peak was ' + pct(rep.dd, 1) + '.</li>' +
+      (rep.forced ? '<li>You were forced to sell investments to pay a bill ' + rep.forced + ' time' + (rep.forced > 1 ? 's' : '') + '. An emergency cash reserve avoids that.</li>' : '') +
+      (rep.panic ? '<li>You sold after a drop and then watched a rebound ' + rep.panic + ' time' + (rep.panic > 1 ? 's' : '') + '.</li>' : '') +
+      (rep.chase ? '<li>You bought after a big rise and then took a loss ' + rep.chase + ' time' + (rep.chase > 1 ? 's' : '') + '.</li>' : '') + '</ul>' : '') + '</section>';
+  h += '<section class="grid2"><div class="panel stack"><h2>Lessons learned</h2>' + (rep.lessons.length || rep.extra.length
+    ? '<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">' + rep.extra.concat(rep.lessons).map(x => '<li>' + x + '</li>').join('') + '</ul>' : '<p class="muted">Play some rounds to collect lessons.</p>') + '</div>' +
+    '<div class="panel stack"><h2>Ways to build your investing knowledge</h2><p class="small muted">Topics worth reading about next, based on how you played. This is general education, not advice for your own money.</p><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">' +
+    rep.topics.map(t => '<li><b>' + t[0] + '.</b> ' + t[1] + '</li>').join('') + '</ul></div></section>';
+  h += '<section class="panel stack"><div class="panel-head"><h2>Share your results</h2></div><div class="row"><button class="btn" data-act="copy">Copy summary</button><span class="small muted" role="status">' + ui.copied + '</span></div><textarea id="summary" readonly aria-label="Text summary of your report">' + reportText(rep) + '</textarea></section>';
+  h += '<div class="row"><button class="btn primary" data-act="again" style="font-size:16px;padding:12px 22px">Start a new game</button></div></main>' +
+    '<footer class="fine">Fictional, educational simulation with virtual money. Simulated returns do not predict real markets and are never guaranteed. This report is not personal financial advice.</footer>';
+  return h;
+}
+
+// ---- render + events ----
+function render() {
+  const app = $('app'); if (!app) return;
+  app.innerHTML = ui.screen === 'setup' ? viewSetup() : ui.screen === 'game' ? viewGame() : viewReport();
+  if (ui.screen !== 'setup') drawPerf();
+}
+let rzT = null;
+function onResize() { clearTimeout(rzT); rzT = setTimeout(() => { if (ui.screen !== 'setup') drawPerf(); }, 120); }
+function setMsg(id, s, t) { ui.msgs[id] = {s, t}; }
+function hintFor(id) {
+  const el = $('hint-' + id); if (!el || !S) return;
+  const fee = LEVELS[S.level].fee, a = parseMoney(ui.drafts[id] || '');
+  el.textContent = fee ? (a > 0 ? 'Buy ' + fmt$(a) + ' costs ' + fmt$(a * (1 + fee)) + ' including a ' + fmt$(a * fee) + ' fee.' : 'Trading fee ' + pct(fee, 1) + ' per buy or sell.') : '';
+}
+function startGame(level, capital, seed) {
+  S = newGame(level, capital, seed); ui.screen = 'game'; ui.drafts = {}; ui.msgs = {}; ui.open = {}; ui.confirm = null; ui.plan = null; ui.stratMsg = ''; save(); render(); window.scrollTo(0, 0);
+}
+function handle(act, el) {
+  const id = el.dataset.id;
+  switch (act) {
+    case 'preset': ui.setup.preset = Number(el.dataset.v); ui.setup.custom = ''; ui.setup.error = ''; render(); break;
+    case 'level': ui.setup.level = el.dataset.v; render(); break;
+    case 'start': {
+      let cap = ui.setup.preset;
+      if (ui.setup.custom.trim() !== '') cap = parseMoney(ui.setup.custom);
+      if (!isFinite(cap) || cap < 50 || cap > 1000000) { ui.setup.error = 'Enter an amount between $50 and $1,000,000.'; const e = $('setup-err'); if (e) e.textContent = ui.setup.error; return; }
+      startGame(ui.setup.level, cap, (Date.now() ^ (Math.random() * 4294967296)) >>> 0); break;
+    }
+    case 'resume': { const sv = loadSave(); if (sv) { S = sv; ui.screen = S.phase === 'done' ? 'report' : 'game'; ui.confirm = null; ui.plan = null; render(); window.scrollTo(0, 0); } break; }
+    case 'buy': case 'sell': {
+      const amt = parseMoney(ui.drafts[id] || '');
+      if (!(amt > 0)) { setMsg(id, 'Enter an amount greater than $0.', 'bad'); render(); break; }
+      const r = act === 'buy' ? buy(S, id, amt) : sell(S, id, amt);
+      if (r.ok) { ui.drafts[id] = ''; setMsg(id, r.message, 'ok'); ui.plan = null; ui.stratMsg = ''; save(); } else setMsg(id, r.error, 'bad');
+      render(); break;
+    }
+    case 'chip': {
+      const fee = LEVELS[S.level].fee, a = Math.floor(S.cash * Number(el.dataset.p) / (1 + fee) * 100) / 100;
+      ui.drafts[id] = a > 0 ? a.toFixed(2) : ''; const inp = $('amt-' + id); if (inp) inp.value = ui.drafts[id]; hintFor(id);
+      if (!(a > 0)) { setMsg(id, 'You have no cash available to invest.', 'bad'); const m = $('msg-' + id); if (m) { m.className = 'msg bad'; m.textContent = ui.msgs[id].s; } } break;
+    }
+    case 'sellall': { const r = sell(S, id, cents(holdVal(S, id))); setMsg(id, r.ok ? r.message : r.error, r.ok ? 'ok' : 'bad'); if (r.ok) { ui.plan = null; save(); } render(); break; }
+    case 'strat': ui.strat = el.dataset.v; ui.plan = null; ui.stratMsg = ''; render(); break;
+    case 'preview': ui.plan = planRebalance(S, ui.strat); ui.stratMsg = ''; render(); break;
+    case 'cancel-plan': ui.plan = null; render(); break;
+    case 'apply-plan': { const done = applyRebalance(S, ui.plan); ui.plan = null; ui.stratMsg = done.length ? 'Applied ' + done.length + ' trade' + (done.length > 1 ? 's' : '') + '. Your portfolio now follows the ' + ui.strat + ' mix as closely as your cash allows.' : 'No trades were needed.'; save(); render(); break; }
+    case 'run': { runRound(S); ui.confirm = null; ui.plan = null; ui.stratMsg = ''; ui.msgs = {}; save(); render(); const r = $('results'); if (r) r.scrollIntoView({block: 'start'}); break; }
+    case 'next': nextRound(S); ui.confirm = null; ui.msgs = {}; ui.stratMsg = ''; save(); render(); window.scrollTo(0, 0); break;
+    case 'ask-finish': ui.confirm = 'finish'; render(); break;
+    case 'ask-new': ui.confirm = 'new'; render(); break;
+    case 'cancel-confirm': ui.confirm = null; render(); break;
+    case 'finish': S.phase = 'done'; ui.screen = 'report'; ui.confirm = null; ui.copied = ''; save(); render(); window.scrollTo(0, 0); break;
+    case 'newgame': case 'again': clearSave(); S = null; ui.screen = 'setup'; ui.confirm = null; ui.setup.error = ''; render(); window.scrollTo(0, 0); break;
+    case 'copy': {
+      const ta = $('summary'); let ok = false;
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).then(() => { ui.copied = 'Copied.'; render(); }, () => { ta.select(); ui.copied = 'Press Ctrl+C or Cmd+C to copy the selected text.'; render(); }); ok = true; } } catch (e) {}
+      if (!ok) { ta.select(); ui.copied = 'Press Ctrl+C or Cmd+C to copy the selected text.'; render(); } break;
+    }
+  }
+}
+function boot() {
+  const app = $('app'); if (!app) return;
+  app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) handle(el.dataset.act, el); });
+  app.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'custom-cap') { ui.setup.custom = t.value; ui.setup.error = ''; const m = $('setup-err'); if (m) m.textContent = ''; document.querySelectorAll('[data-act="preset"]').forEach(b => b.setAttribute('aria-pressed', t.value.trim() === '' && Number(b.dataset.v) === ui.setup.preset ? 'true' : 'false')); }
+    else if (t.dataset && t.dataset.amt) { ui.drafts[t.dataset.amt] = t.value; hintFor(t.dataset.amt); }
+  });
+  app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.amt) { const el = app.querySelector('[data-act="buy"][data-id="' + e.target.dataset.amt + '"]'); if (el) handle('buy', el); } });
+  app.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.key) ui.open[d.dataset.key] = d.open; }, true);
+  window.addEventListener('resize', onResize);
+  render();
+}
+if (typeof document !== 'undefined' && document.getElementById && document.getElementById('app')) boot();
+</script>
+
+</html>
